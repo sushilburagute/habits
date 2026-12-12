@@ -11,85 +11,58 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { ConfirmReplacement, type MenuProps } from "./WorkspaceFeedback";
 
-type Status = "idle" | "busy" | "done" | "error";
-
-export function WorkspaceMenu() {
-  const [status, setStatus] = useState<Status>("idle");
-
-  const setIdleLater = (delay = 2000) => {
-    window.setTimeout(() => setStatus("idle"), delay);
-  };
-
-  const withStatus = async (runner: () => Promise<void>, delay = 2000) => {
-    setStatus("busy");
-    try {
-      await runner();
-      setStatus("done");
-      setIdleLater(delay);
-    } catch (error) {
-      console.error("Workspace action failed", error);
-      setStatus("error");
-      setIdleLater(4000);
-    }
-  };
-
-  const handleSeed = () => {
-    void withStatus(async () => {
-      await seedExample();
-    });
-  };
-
-  const handleReset = () => {
-    const confirm = window.confirm(
-      "This will delete all habits and history from this device. Continue?"
-    );
-    if (!confirm) return;
-    void withStatus(async () => {
-      await resetWorkspace();
-    }, 2500);
-  };
-
-  const renderIcon = () => {
-    if (status === "busy") return <Loader2 className="h-4 w-4 animate-spin" />;
-    if (status === "error") return <Trash2 className="h-4 w-4 text-destructive" />;
-    if (status === "done") return <Sparkles className="h-4 w-4 text-emerald-500" />;
-    return <Database className="h-4 w-4" />;
-  };
+export function WorkspaceMenu({ busy, run }: MenuProps) {
+  const [confirmReset, setConfirmReset] = useState(false);
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Workspace tools">
-            {renderIcon()}
+          <Button variant="ghost" size="icon" aria-label="Workspace tools" disabled={!!busy}>
+            {busy === "workspace" ? <Loader2 className="motion-safe:animate-spin" /> : <Database />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[200px]">
-          <DropdownMenuItem className="gap-2" onSelect={(event) => {
-            event.preventDefault();
-            handleSeed();
-          }}>
-            <Sparkles className="h-4 w-4 text-indigo-500" />
+          <DropdownMenuItem
+            onSelect={() => void run("workspace", async () => {
+              const count = await seedExample();
+              return {
+                message: count
+                  ? `Added ${count} demo ${count === 1 ? "habit" : "habits"}.`
+                  : "All demo habit names are already in use. Nothing changed.",
+              };
+            }, "Could not add demo data. Check browser storage and try again.")}
+          >
+            <Sparkles className="text-indigo-500" />
             Seed demo data
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="gap-2 text-destructive focus:text-destructive"
-            onSelect={(event) => {
-              event.preventDefault();
-              handleReset();
-            }}
+            className="text-destructive focus:text-destructive"
+            onSelect={() => setConfirmReset(true)}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 />
             Reset workspace
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="sr-only" aria-live="polite">
-        {status === "done" && "Workspace action completed"}
-        {status === "error" && "Workspace action failed"}
-      </span>
+      {confirmReset && (
+        <ConfirmReplacement
+          title="Reset this workspace?"
+          description="This permanently deletes all habits and history from this browser."
+          action="Delete all habits"
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            setConfirmReset(false);
+            void run("workspace", async () => {
+              await resetWorkspace();
+              return { message: "Workspace reset." };
+            }, "Could not reset the workspace. Check browser storage access and try again.");
+          }}
+        />
+      )}
     </>
   );
 }

@@ -1,0 +1,57 @@
+.history-size { container-type: inline-size; }
+.history-size [data-long] { --cell: 1.25rem; }
+.history-axis {
+  display: grid;
+  grid-auto-rows: var(--cell);
+  align-items: center;
+  padding-top: 1.75rem;
+  gap: 4px;
+}
+.history-columns {
+  display: grid;
+  grid-auto-columns: var(--cell);
+  grid-template-rows: 1.25rem repeat(7, var(--cell));
+  gap: 4px;
+  width: max-content;
+  padding: 4px;
+}
+/* Fit up to 54 weeks at desktop widths. Keep larger touch targets on phones. */
+@container (min-width: 810px) {
+  .history-size [data-long="true"] { --cell: calc((100cqw - 48px) / 54 - 4px); }
+}
+.history-tile {
+  position: relative;
+  border-radius: 18%;
+  cursor: pointer;
+}
+.history-tile span:last-child {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--shade);
+  pointer-events: none;
+}
+.history-tile .off-day {
+  border: 1px dashed var(--border);
+  opacity: .55;
+}
+.history-tile[tabindex="0"] span:last-child {
+  outline: 1px solid var(--habit-ink);
+  outline-offset: 1px;
+}
+.history-tile:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+  z-index: 2;
+}
+[data-depth="3d"] .history-tile span:last-child {
+  transform: perspective(100px) rotateX(18deg) translateY(calc(-.4 * var(--depth))) translateZ(var(--depth));
+  background-image: linear-gradient(130deg, #ffffff18, transparent 55%);
+  box-shadow: inset 0 1px #ffffff24, 0 var(--depth) color-mix(in srgb, var(--shade) 55%, black);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-depth="3d"] .history-tile span:last-child { transition: transform .18s ease-out; }
+  [data-depth="3d"] .history-tile:hover span:last-child { transform: translateY(-4px); }
+}
+[data-density="compact"] .habit-history > [data-slot="card-header"] { padding: 1rem; }
+[data-density="compact"] .habit-history > [data-slot="card-content"] { padding: 0 1rem 1rem; }

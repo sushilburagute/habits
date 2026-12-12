@@ -8,6 +8,13 @@ export interface Habit {
   name: string;
   color: HabitColor;
   targetPerDay?: number;
+  archived?: boolean;
+  /** Local weekdays (Sunday = 0). Omit for daily or flexible weekly targets. */
+  weekdays?: number[];
+  weeklyGoal?: number;
+  routine?: string;
+  pauses?: { start: ISODateDay; end: ISODateDay }[];
+  reminder?: string;
   sortOrder: number;
   createdAt: number; // epoch ms
   updatedAt: number; // epoch ms

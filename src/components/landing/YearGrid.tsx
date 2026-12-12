@@ -1,10 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { format } from "date-fns";
+import { memo, useRef, useState, type CSSProperties } from "react";
 
 import { HABIT_COLOR_CONFIG } from "@/constants/colors";
 import { HERO_HABITS } from "@/constants/landing";
-import { getCellBackground } from "@/lib/heatmap";
-import { cn } from "@/lib/utils";
 
 const WEEKS = 53;
 const DAYS_PER_WEEK = 7;
@@ -19,97 +16,102 @@ type Cell = {
   isFuture: boolean;
 };
 
-type YearGridProps = {
-  className?: string;
-};
+const dateLabel = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const steps: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
 
-export function YearGrid({ className }: YearGridProps) {
-  const { columns, monthLabels } = useMemo(buildYear, []);
-  const [painted, setPainted] = useState<Record<number, number>>({});
-  const isDrawing = useRef(false);
-  const strokeColor = useRef(0);
-
-  useEffect(() => {
-    const stop = () => {
-      isDrawing.current = false;
-    };
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-    return () => {
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-    };
-  }, []);
-
-  const paint = useCallback((cell: Cell) => {
-    if (cell.isFuture) return;
-    setPainted((prev) =>
-      prev[cell.index] === strokeColor.current
-        ? prev
-        : { ...prev, [cell.index]: strokeColor.current }
-    );
-  }, []);
-
-  const startStroke = useCallback(
-    (cell: Cell) => {
-      isDrawing.current = true;
-      strokeColor.current = (strokeColor.current + 1) % HERO_HEX.length;
-      paint(cell);
-    },
-    [paint]
+const Day = memo(function Day({ cell, paint, current }: {
+  cell: Cell;
+  paint?: number;
+  current: boolean;
+}) {
+  const level = paint === undefined ? cell.level : 4;
+  const color = paint ?? cell.colorIndex;
+  return (
+    <button
+      type="button"
+      disabled={cell.isFuture}
+      tabIndex={current ? 0 : -1}
+      data-day={cell.index}
+      className="year-day"
+      aria-label={`${dateLabel.format(cell.date)}, ${level ? HERO_HABITS[color].name : "empty"}`}
+      style={{
+        "--ink": HERO_HEX[color],
+        "--strength": `${[0, 24, 50, 70, 92][level]}%`,
+        "--height": `${level * 1.45}px`,
+      } as CSSProperties}
+    >
+      <span />
+    </button>
   );
+});
+
+export function YearGrid() {
+  const [{ columns, monthLabels }] = useState(buildYear);
+  const today = (WEEKS - 1) * 7 + columns[WEEKS - 1].filter(day => !day.isFuture).length - 1;
+  const [cursor, setCursor] = useState(today);
+  const [brush, setBrush] = useState(0);
+  const [painted, setPainted] = useState<Record<number, number>>({});
+  const drawing = useRef(false);
+
+  function fill(target: EventTarget) {
+    const index = Number((target as HTMLElement).dataset.day);
+    if (!Number.isInteger(index) || index > today) return;
+    setPainted(prev => prev[index] === brush ? prev : { ...prev, [index]: brush });
+  }
 
   return (
-    <div className={cn("select-none", className)}>
-      <div className="flex w-full gap-[clamp(2px,0.34vw,4px)]" aria-hidden="true">
-        {columns.map((week, columnIndex) => (
-          <div
-            key={columnIndex}
-            className="flex min-w-0 flex-1 flex-col gap-[clamp(2px,0.34vw,4px)]"
-          >
-            {week.map((cell) => {
-              const paintedColor = painted[cell.index];
-              const isPainted = paintedColor !== undefined;
-              const hex = HERO_HEX[isPainted ? paintedColor : cell.colorIndex];
-              const level = isPainted ? 4 : cell.level;
-
-              return (
-                <div
-                  key={cell.index}
-                  data-painted={isPainted ? "true" : undefined}
-                  onPointerDown={() => startStroke(cell)}
-                  onPointerEnter={(event) => {
-                    if (isDrawing.current && event.pointerType === "mouse") paint(cell);
-                  }}
-                  className={cn(
-                    "lp-cell aspect-square w-full rounded-[2px] border border-transparent sm:rounded-[3px]",
-                    cell.isFuture
-                      ? "border-dashed border-border/50"
-                      : "cursor-crosshair bg-muted/45"
-                  )}
-                  style={{
-                    animationDelay: `${columnIndex * 17 + (cell.index % DAYS_PER_WEEK) * 6}ms`,
-                    // Level 0 keeps the muted class fill so the grid itself stays readable.
-                    backgroundColor:
-                      cell.isFuture || level === 0 ? undefined : getCellBackground(hex, level),
-                  }}
-                />
-              );
-            })}
+    <div className="select-none">
+      <div
+        role="group"
+        aria-label="Sample year. Use arrow keys to move and Space or Enter to fill a day."
+        className="year-grid"
+        onFocus={event => setCursor(Number(event.target.dataset.day))}
+        onKeyDown={event => {
+          const step = steps[event.key];
+          if (!step) return;
+          event.preventDefault();
+          const next = Math.max(0, Math.min(today, cursor + step));
+          event.currentTarget.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus();
+        }}
+        onClick={event => fill(event.target)}
+        onPointerDown={event => {
+          if (event.pointerType !== "mouse" || event.button !== 0) return;
+          drawing.current = true;
+          fill(event.target);
+        }}
+        onPointerOver={event => {
+          if (drawing.current && event.buttons === 1) fill(event.target);
+        }}
+        onPointerUp={() => drawing.current = false}
+        onPointerCancel={() => drawing.current = false}
+        onPointerLeave={() => drawing.current = false}
+      >
+        {columns.map((week, column) => (
+          <div key={column} className="year-week">
+            {week.map(cell => (
+              <Day key={cell.index} cell={cell} current={cell.index === cursor} paint={painted[cell.index]} />
+            ))}
+            <span aria-hidden="true" className="year-month">{monthLabels[column]}</span>
           </div>
         ))}
       </div>
-
-      {/* Below sm the columns are narrower than the labels, so the axis is dropped. */}
-      <div className="mt-2 hidden w-full gap-[clamp(2px,0.34vw,4px)] sm:flex" aria-hidden="true">
-        {monthLabels.map((label, index) => (
-          <span
-            key={index}
-            className="min-w-0 flex-1 font-mono text-[10px] tracking-widest text-muted-foreground uppercase"
-          >
-            {label}
-          </span>
-        ))}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 font-mono text-xs text-muted-foreground">
+        <div className="grid grid-cols-2 gap-x-5 sm:flex" role="group" aria-label="Choose a color">
+          {HERO_HABITS.map((habit, index) => (
+            <button key={habit.name} aria-pressed={brush === index} onClick={() => setBrush(index)}
+              className="flex cursor-pointer items-center gap-2 py-2 hover:text-foreground aria-pressed:text-foreground">
+              <span className="size-2.5 rounded-[3px]" style={{ background: HERO_HEX[index],
+                boxShadow: brush === index ? `0 0 0 2px var(--background), 0 0 0 3px ${HERO_HEX[index]}` : undefined }} />
+              {habit.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-4">
+          <span>tap or drag to fill a day</span>
+          {Object.keys(painted).length > 0 && (
+            <button className="cursor-pointer underline underline-offset-4" onClick={() => setPainted({})}>Reset demo</button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -156,7 +158,7 @@ function buildYear() {
 
     // Label a column only where a new month begins, so the axis reads as a timeline.
     const monthStart = week.find((cell) => cell.date.getDate() <= DAYS_PER_WEEK);
-    const label = monthStart ? format(monthStart.date, "MMM") : "";
+    const label = monthStart ? monthStart.date.toLocaleDateString("en", { month: "short" }) : "";
     monthLabels.push(label && label !== lastMonth ? label : "");
     if (label) lastMonth = label;
   }

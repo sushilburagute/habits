@@ -1,0 +1,79 @@
+.year-grid {
+  --gap: clamp(2px, .34vw, 4px);
+  display: grid;
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  gap: 1.4rem var(--gap);
+  padding-top: 6px;
+}
+.year-week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.year-month {
+  margin-top: .45rem;
+  font: 10px/1.2 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted-foreground);
+  height: 1.2em;
+}
+/* Each button stays on the same plane as its neighbours. Only its cap moves. */
+.year-day {
+  --lift: min(var(--height), .42vw);
+  --base: color-mix(in srgb, var(--muted) 45%, var(--background));
+  --face: color-mix(in srgb, var(--ink) var(--strength), var(--base));
+  position: relative;
+  aspect-ratio: 1;
+  cursor: crosshair;
+  border-radius: 15%;
+}
+.year-day span {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(145deg, #ffffff12, transparent 65%), var(--face);
+  transform: translateY(calc(-1.08 * var(--lift))) scaleY(.95);
+  box-shadow:
+    inset 0 1px #ffffff24,
+    inset 1px 0 #ffffff0d,
+    0 calc(var(--lift) + 1px) color-mix(in srgb, var(--face) 58%, black),
+    0 calc(var(--lift) + 2px) 3px #0003;
+}
+.year-day:disabled {
+  cursor: default;
+  border: 1px dashed var(--border);
+}
+.year-day:disabled span { display: none; }
+.year-day:focus-visible { outline: 2px solid var(--foreground); outline-offset: 1px; }
+.year-day:focus-visible, .year-day:enabled:hover { z-index: 1; }
+.year-day:focus-visible span, .year-day:enabled:hover span {
+  outline: 1px solid var(--foreground);
+}
+.lp-faq[open] summary svg { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .year-day span { transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
+  .year-day:focus-visible, .year-day:enabled:hover { --lift: 9px; }
+  .year-day:focus-visible span, .year-day:enabled:hover span {
+    transform: perspective(130px) translateY(calc(-.75 * var(--lift))) rotateX(19deg) translateZ(var(--lift));
+  }
+  .year-day:enabled:active { --lift: 0px; }
+  .year-grid { animation: settle-year 580ms ease-out; }
+  @keyframes settle-year {
+    from { transform: perspective(950px) rotateX(32deg) translateY(12px); }
+  }
+}
+
+@media (max-width: 850px) {
+  .year-grid { grid-template-columns: repeat(18, minmax(0, 1fr)); --gap: 3px; }
+  .year-day { --lift: min(var(--height), 1vw); }
+  .year-week:nth-child(18n) .year-month { align-self: end; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .year-day:has(+ .year-day:enabled:hover),
+  .year-day:enabled:hover + .year-day {
+    --lift: 6px;
+  }
+}

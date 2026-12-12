@@ -11,7 +11,7 @@ type NoHabitsPlaceholderProps = {
 
 export function NoHabitsPlaceholder({
   onCreateRequest,
-  description = "Habits stay local on your device. Add one to start logging your streak.",
+  description = "Choose a template or create your own. Log your first check-in and watch your heatmap grow.",
   actionLabel = "Create a habit",
 }: NoHabitsPlaceholderProps) {
   return (

@@ -1,3 +1,4 @@
+import type { YearCounts } from "./yearIndex";
 import type { DBSchema } from "idb";
 import type { AppMeta, DailyTick, Habit, HabitId, ISODateDay } from "./database.type";
 
@@ -10,11 +11,15 @@ export interface HabitsDB extends DBSchema {
       bySort: number;
     };
   };
+  years: {
+    key: [HabitId, string];
+    value: YearCounts;
+    indexes: { byYear: string };
+  };
   ticks: {
     key: [HabitId, ISODateDay];
     value: DailyTick;
     indexes: {
-      byHabitDate: [HabitId, ISODateDay];
       byDateHabit: [ISODateDay, HabitId];
     };
   };

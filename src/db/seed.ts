@@ -1,5 +1,7 @@
-import { createHabit, getAllHabits, setTick } from "./repo";
-import type { Habit, HabitId } from "./database.type";
+import { groupYears } from "./yearIndex";
+import { getDB } from "./index";
+import { emitDBEvent } from "./sync";
+import type { Habit } from "./database.type";
 import { localDayISO } from "./time";
 
 type HabitSeedDefinition = {
@@ -11,9 +13,6 @@ type HabitSeedDefinition = {
 };
 
 export async function seedExample() {
-  const existing = await getAllHabits();
-  const registry = new Map(existing.map((habit) => [habit.name, habit]));
-
   const seeds: Array<HabitSeedDefinition> = [
     {
       name: "Morning Run",
@@ -63,38 +62,52 @@ export async function seedExample() {
     },
   ];
 
-  for (const seed of seeds) {
-    const habit = await ensureHabit(seed, registry);
-    await seedRange(habit.id, seed.days, seed.generator);
-  }
-}
-
-async function ensureHabit(definition: HabitSeedDefinition, registry: Map<string, Habit>) {
-  const existing = registry.get(definition.name);
-  if (existing) return existing;
-  const habit = await createHabit({
-    name: definition.name,
-    color: definition.color,
-    targetPerDay: definition.targetPerDay,
-  });
-  registry.set(definition.name, habit);
-  return habit;
-}
-
-async function seedRange(
-  habitId: HabitId,
-  days: number,
-  generator: (date: Date, offset: number) => number
-) {
   const today = new Date();
-  today.setHours(12, 0, 0, 0); // anchor at midday to avoid DST drift
-
-  for (let offset = days - 1; offset >= 0; offset--) {
-    const day = new Date(today);
-    day.setDate(today.getDate() - offset);
-    const value = generator(day, days - 1 - offset);
-    if (value > 0) {
-      await setTick(habitId, localDayISO(day), value);
+  today.setHours(12, 0, 0, 0);
+  const now = Date.now();
+  const examples = seeds.map((seed, index) => {
+    const id = crypto.randomUUID();
+    const ticks = [];
+    for (let offset = seed.days - 1; offset >= 0; offset--) {
+      const day = new Date(today);
+      day.setDate(today.getDate() - offset);
+      const count = seed.generator(day, seed.days - 1 - offset);
+      if (count > 0) ticks.push({ habitId: id, date: localDayISO(day), count });
     }
+    const habit: Habit = {
+      id,
+      name: seed.name,
+      color: seed.color,
+      targetPerDay: seed.targetPerDay,
+      sortOrder: now + index,
+      createdAt: now,
+      updatedAt: now,
+    };
+    return { habit, ticks };
+  });
+
+  // Check names inside the write transaction so simultaneous tabs cannot seed twice.
+  const db = await getDB();
+  const tx = db.transaction(["habits", "ticks", "years"], "readwrite");
+  const habits = tx.objectStore("habits");
+  const ticks = tx.objectStore("ticks");
+  const byName = habits.index("byName");
+  const [added] = await Promise.all([
+    Promise.all(examples.map(async (example) => {
+      if (await byName.getKey(example.habit.name) !== undefined) return false;
+      await Promise.all([
+        habits.add(example.habit),
+        ...groupYears(example.ticks).map(group => tx.objectStore("years").add(group)),
+        ...example.ticks.map((tick) => ticks.add(tick)),
+      ]);
+      return true;
+    })),
+    tx.done,
+  ]);
+  const count = added.filter(Boolean).length;
+  if (count) {
+    emitDBEvent("habit:created", "demo");
+    emitDBEvent("tick:changed", "demo");
   }
+  return count;
 }
