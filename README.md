@@ -1,93 +1,71 @@
-# Habit Heatmap
+# Habits
 
-Habit Heatmap is an offline-first habit tracker for the browser. Visualize daily progress with GitHub-style heatmaps, track streaks across multiple views, and keep every data point on-device with optional backups.
+A private, offline-first habit tracker. Set daily targets, check in, and see patterns across weeks and months. No account or backend required.
 
-## Highlights
+![Habits landing page with the interactive ten-week reading demo](docs/landing.png)
 
-- Multi-view dashboard with Today, Week, Overall, and Stats routes driven by `AppContext`.
-- Habit cards show current/longest streaks, daily targets, celebratory badges, and responsive heatmaps.
-- Quick creation dialog with color palette, optional per-day targets, and same-tab sync via IndexedDB events.
-- Workspace tools to seed demo data, reset the local database, and export/import JSON backups.
-- Offline-ready PWA shell, theme switching, and responsive UI built from shadcn/ui primitives and Tailwind CSS 4.
+[Mobile preview in light mode](docs/mobile.png)
 
-## UI at a Glance
+## Using Habits
 
-- **Home** – the landing page first-time visitors see, with a paintable year heatmap, feature and privacy sections, PWA install steps, and an FAQ. Entering the app sets `habits:started` in localStorage so it is skipped afterwards; the header wordmark returns to it.
-- **Today** – toggle today's check-in, view a 28-day heatmap, and celebrate streak continuation.
-- **Week** – scan the last 12 weeks (84 days) of activity with cadence context.
-- **Overall** – review the current year's streak archive from January 1 through today.
-- **Stats** – metrics, leaderboard, and highlighted longest streak powered by live IndexedDB queries.
-- **Header utilities** – theme toggle, workspace tools (seed/reset), and backup import/export from the top-right controls.
+The landing page has a ten-week sample heatmap. Switch between reading, walking, and water, then tap tiles or drag with a mouse. Keyboard users can move with the arrow keys and toggle with Space or Enter. These examples never write to your workspace.
 
-## Tech Stack
+Choose **Start tracking** to open Today. Returning visitors go directly there. Select the habits wordmark to revisit the demo.
 
-- React 19 + TypeScript + Vite 7
-- Tailwind CSS 4, shadcn/ui, Radix UI primitives, lucide-react icons
-- IndexedDB via `idb` with an intra-tab/broadcast event bus (`src/db/sync.ts`)
-- date-fns for date math and formatting
-- vite-plugin-pwa for manifest/service-worker automation
-- ESLint 9 with TypeScript + React rules
+| View | What you can do |
+| --- | --- |
+| Today | Tap a row or swipe right to add one check-in up to the target. Swipe left, select Undo, or press Backspace or Delete on the focused row to subtract one. |
+| Week | Inspect the last 84 days. Tap, hover, or use the arrow keys to see a date and count. |
+| Overall | Explore January 1 through today. Tile intensity shows progress toward the daily target. |
+| Stats | Compare weekly and monthly totals, see the longest streak, and find streaks you can still extend today. |
 
-## Directory Overview
+One check-in keeps a streak going, even for a habit with a higher target. A streak through yesterday remains active until today ends. Weeks start on Monday. New entries use the device’s local calendar date. Existing records retain their saved dates because they contain no time of day.
 
-```text
-src/
-  App.tsx                # App shell wiring ThemeProvider + AppProvider + dashboard
-  components/            # Feature components and shadcn-based UI primitives
-    landing/             # Landing page and its animated, paintable year grid
-    views/               # Route-specific views (Today, Week, Overall, Stats)
-  contexts/              # Global state providers (app route + theme)
-  db/                    # IndexedDB schema, repo helpers, seed data, and sync event bus
-  hooks/                 # React hooks that read/write IndexedDB and compute stats
-  utils/backup.ts        # Export/import helpers for JSON backups
-  index.css              # Tailwind layers and CSS variables for dark/light themes
-public/
-  icons/                 # PWA icon set referenced by the Vite PWA manifest
+## Storage and backups
+
+Habits and daily counts live in IndexedDB for this browser profile and site origin. Open tabs on the same origin exchange change notifications via BroadcastChannel when supported. Theme and landing-page preferences use localStorage. There is no automatic device sync.
+
+- **Backup and restore → Export backup** downloads an unencrypted JSON file. Keep it somewhere private, especially before clearing site data or changing browsers.
+- **Import backup** validates the file and previews the habit and record counts. **Replace workspace** overwrites local habits and history in a single transaction. It does not merge. Version 1 and compatible unversioned backups are supported.
+- **Workspace tools → Seed demo data** adds missing sample habits and their histories. It skips matching names. **Reset workspace** permanently removes all local habits and history after confirmation.
+
+If the dashboard cannot load, check that the browser permits site storage and reload. Avoid clearing site data as a troubleshooting step unless you have a backup.
+
+## Development
+
+Use Node.js 24 and Yarn Classic 1.22.22 with the checked-in Yarn lockfile.
+
+```sh
+corepack enable
+yarn install --frozen-lockfile
+yarn dev
 ```
 
-## Getting Started
+Open the URL printed by Vite. Use localhost or HTTPS for the secure browser APIs.
 
-1. Install dependencies with Yarn (lockfile is authoritative):
-   ```bash
-   yarn install
-   ```
-2. Start the Vite dev server:
-   ```bash
-   yarn dev
-   ```
-   The app runs at http://localhost:5173 with hot module reload.
+| Command | Purpose |
+| --- | --- |
+| `yarn verify` | Run lint, tests, TypeScript, and the production build, as in CI |
+| `yarn lint` | Check TypeScript and React rules |
+| `yarn test` | Run Vitest with fake-indexeddb for storage tests |
+| `yarn typecheck` | Check app and tooling types |
+| `yarn build` | Type-check and generate the production PWA in `dist/` |
+| `yarn preview` | Serve the built app locally |
 
-Target Node.js 20 LTS or newer; Vite 7 will enforce modern ESM support.
+### Offline smoke test
 
-## Scripts
+1. Run `yarn build`, then `yarn preview`. Open the preview in a fresh browser profile.
+2. Wait for the service worker to activate. Create a habit and check in.
+3. Switch the browser network offline. Reload, verify the count, and try another check-in or Undo.
+4. Open Week, Overall, Stats, and the landing page while offline. Restore connectivity before testing updates.
 
-- `yarn dev` – run the development server.
-- `yarn build` – type-check via `tsc -b` then create a production build in `dist/`.
-- `yarn preview` – serve the latest build locally for smoke-testing the PWA shell.
-- `yarn lint` – run ESLint with the TypeScript + React profile; treat warnings as actionable.
+### Code map
 
-## Data & Persistence
+- `src/App.tsx` loads the landing page and tracker separately. The service worker precaches both for offline navigation.
+- `src/components/landing/` contains the interactive isometric SVG and locally bundled Manrope font styles.
+- `src/db/` owns the IndexedDB schema, transactional writes, calendar math, demo data, and change events.
+- `src/hooks/` reads data and computes summaries. History and Stats each load ticks once per refresh.
+- `src/utils/backup.ts` handles export, validation, preview, and transactional replacement.
+- `vite.config.ts` configures React, Tailwind, the manifest, and production service worker.
 
-- All state lives in IndexedDB (`habits`, `ticks`, `meta` stores) initialized in `src/db/index.ts`.
-- Repository helpers in `src/db/repo.ts` encapsulate CRUD, streak computation, and range queries.
-- React hooks in `src/hooks/useDB.ts` and `src/hooks/useStats.ts` subscribe to `onDBEvent` so UI updates instantly after any tab writes.
-- The Backup menu lets you export/import JSON payloads (`src/utils/backup.ts`). Restores clear the current database before replaying the payload.
-- Workspace tools can seed realistic demo data (`src/db/seed.ts`) or reset the entire workspace.
-
-## PWA & Offline Testing
-
-- The PWA manifest and service worker are configured in `vite.config.ts` via `vite-plugin-pwa`.
-- Run `yarn build` followed by `yarn preview` and open the preview URL to verify installability and offline behaviour in a fresh browser profile.
-- Runtime caching covers image requests only. There is no remote origin to cache: the app talks to no server after load, and the landing page says so, so keep it that way unless that changes.
-
-## Development Notes
-
-- Use the `@/` alias (declared in `tsconfig.app.json`) instead of deep relative imports.
-- UI primitives under `src/components/ui/` wrap Radix components with Tailwind styling; reuse them for consistent theming.
-- Tailwind tokens and CSS variables are defined in `src/index.css`. Theme switching persists via `ThemeProvider`.
-- When changing data schema or PWA files (`src/db/*`, `public/icons`, `vite.config.ts`), verify offline caching and migrations manually.
-- The top-right header controls offer theme toggle, workspace operations, and backups—handy during manual QA.
-
-## License
-
-This project is licensed under the MIT License. See `LICENSE` for details.
+[MIT license](LICENSE)

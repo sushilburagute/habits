@@ -1,10 +1,12 @@
 import clsx from "clsx";
+import { useState } from "react";
 import { Menu, PlusIcon } from "lucide-react";
 
 import { links } from "../constants/links";
 import { useAppContext, type Route } from "../contexts/AppContext";
 import { BackupMenu } from "./BackupMenu";
 import { WorkspaceMenu } from "./WorkspaceMenu";
+import { WorkspaceFeedback, type MenuName, type MenuProps, type Notice } from "./WorkspaceFeedback";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button } from "./ui/button";
 import {
@@ -18,6 +20,31 @@ type HeaderProps = {
   onCreateRequest: () => void;
 };
 
+function WorkspaceTools() {
+  const [busy, setBusy] = useState<MenuName | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const run: MenuProps["run"] = async (menu, action, fallback) => {
+    setBusy(menu);
+    setNotice(null);
+    try {
+      setNotice(await action());
+    } catch {
+      setNotice({ error: true, message: fallback });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <>
+      <WorkspaceMenu busy={busy} run={run} />
+      <BackupMenu busy={busy} run={run} />
+      <WorkspaceFeedback notice={notice} onChange={setNotice} />
+    </>
+  );
+}
+
 export const Header = ({ onCreateRequest }: HeaderProps) => {
   const { state, dispatch } = useAppContext();
 
@@ -26,7 +53,7 @@ export const Header = ({ onCreateRequest }: HeaderProps) => {
   }
 
   return (
-    <header className="mt-6 flex flex-wrap items-center justify-between gap-3 md:mt-12 md:gap-6">
+    <header className="mt-6 grid grid-cols-[auto_1fr] items-center justify-between gap-3 sm:flex sm:flex-wrap md:mt-12 md:gap-6">
       <div className="flex items-center gap-2 text-lg font-semibold tracking-tight md:text-xl">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -43,6 +70,7 @@ export const Header = ({ onCreateRequest }: HeaderProps) => {
             {links.map((route) => (
               <DropdownMenuItem
                 key={route}
+                aria-current={state.route === route ? "page" : undefined}
                 onSelect={() => linkHandler(route)}
                 className={clsx(
                   "capitalize",
@@ -68,6 +96,7 @@ export const Header = ({ onCreateRequest }: HeaderProps) => {
         {links.map((route) => (
           <button
             key={route}
+            aria-current={state.route === route ? "page" : undefined}
             type="button"
             onClick={() => linkHandler(route)}
             className={clsx(
@@ -83,13 +112,14 @@ export const Header = ({ onCreateRequest }: HeaderProps) => {
         ))}
       </nav>
 
-      <div className="flex flex-1 flex-wrap items-center justify-end gap-2 md:flex-none md:flex-nowrap">
-        <WorkspaceMenu />
-        <BackupMenu />
-        <ThemeToggle />
+      <div className="contents sm:flex sm:flex-1 sm:items-center sm:justify-end sm:gap-2 md:flex-none">
+        <div className="flex items-center justify-end gap-2">
+          <WorkspaceTools />
+          <ThemeToggle />
+        </div>
         <Button
           onClick={onCreateRequest}
-          className="w-full capitalize sm:w-auto md:min-w-[150px]"
+          className="col-span-2 w-full capitalize sm:w-auto md:min-w-[150px]"
         >
           <PlusIcon className="h-4 w-4" />
           create habit

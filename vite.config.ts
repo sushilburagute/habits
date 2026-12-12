@@ -1,72 +1,24 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import path from "path";
+import path from "node:path";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
 
 const pwa: Partial<VitePWAOptions> = {
   registerType: "autoUpdate", // keep SW fresh
-  devOptions: { enabled: true }, // SW in dev (optional)
-  includeAssets: ["robots.txt", "icons/favicon.ico"],
+  includeManifestIcons: false, // Workbox already precaches every PNG below.
   manifest: {
-    name: "habits.sush.dev",
-    short_name: "habits",
+    name: "Habits",
+    short_name: "Habits",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#000000",
-    icons: [
-      {
-        src: "icons/icon-48x48.png",
-        sizes: "48x48",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-72x72.png",
-        sizes: "72x72",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-96x96.png",
-        sizes: "96x96",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-128x128.png",
-        sizes: "128x128",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-144x144.png",
-        sizes: "144x144",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-152x152.png",
-        sizes: "152x152",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-192x192.png",
-        sizes: "192x192",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-256x256.png",
-        sizes: "256x256",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-384x384.png",
-        sizes: "384x384",
-        type: "image/png",
-      },
-      {
-        src: "icons/icon-512x512.png",
-        sizes: "512x512",
-        type: "image/png",
-      },
-    ],
+    theme_color: "#0b1220",
+    icons: [48, 72, 96, 128, 144, 152, 192, 256, 384, 512].map((size) => ({
+      src: `icons/icon-${size}x${size}.png`,
+      sizes: `${size}x${size}`,
+      type: "image/png",
+    })),
   },
   workbox: {
     globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"],
@@ -89,7 +41,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), VitePWA(pwa)],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
 });

@@ -1,244 +1,116 @@
-import { useMemo } from "react";
-import { format, isAfter, isSameDay } from "date-fns";
-
-import type { Habit } from "@/db/database.type";
-import { useRangeMap } from "@/hooks/useDB";
-import { HABIT_COLOR_CONFIG } from "@/constants/colors";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { format } from "date-fns";
+import { localDayISO } from "@/db/time";
 import { getCellBackground } from "@/lib/heatmap";
-import { cn } from "@/lib/utils";
 
-type HabitHeatmapProps = {
-  habit: Habit;
-  days: number;
-  className?: string;
-  caption?: string;
-  startDate?: Date;
-  endDate?: Date;
+type HeatmapProps = {
+  history: Map<string, number>;
+  start: string;
+  today: string;
+  hex: string;
+  target: number;
 };
 
-type HeatmapCell = {
-  date: Date;
-  iso: string;
-  value: number;
-  level: number;
-  isToday: boolean;
-  isFuture: boolean;
-};
-
-export function HabitHeatmap({ habit, days, className, caption, startDate: overrideStart, endDate: overrideEnd }: HabitHeatmapProps) {
-  const endDate = useMemo(() => {
-    if (overrideEnd) {
-      const clone = new Date(overrideEnd);
-      clone.setHours(23, 59, 59, 999);
-      return clone;
-    }
-    const now = new Date();
-    now.setHours(23, 59, 59, 999);
-    return now;
-  }, [overrideEnd]);
-
-  const startDate = useMemo(() => {
-    if (overrideStart) {
-      const clone = new Date(overrideStart);
-      clone.setHours(0, 0, 0, 0);
-      return clone;
-    }
-    const d = new Date(endDate);
-    d.setDate(d.getDate() - (days - 1));
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }, [overrideStart, days, endDate]);
-
-  const startOfGrid = useMemo(() => alignToWeekStart(startDate), [startDate]);
-  const endOfGrid = useMemo(() => alignToWeekEnd(endDate), [endDate]);
-
-  const heatmapData = useRangeMap(habit.id, startOfGrid, endOfGrid);
-
-  const weeks = useMemo(
-    () => buildWeeks(habit, startOfGrid, endOfGrid, heatmapData),
-    [habit, startOfGrid, endOfGrid, heatmapData]
-  );
-
-  const months = useMemo(() => extractMonthLabels(startDate, weeks), [startDate, weeks]);
-
-  const palette = HABIT_COLOR_CONFIG[habit.color];
-
-  return (
-    <div className={cn("space-y-2", className)}>
-      {caption && <p className="text-sm font-medium text-muted-foreground">{caption}</p>}
-      <TooltipProvider>
-        <div className="flex gap-3 overflow-x-auto pb-1">
-          <div className="flex flex-col justify-between py-2 text-xs text-muted-foreground">
-            <span>Mon</span>
-            <span>Wed</span>
-            <span>Fri</span>
-          </div>
-          <div className="min-w-max">
-            <div className="mb-1 flex gap-1 text-[10px] uppercase tracking-widest text-muted-foreground">
-              {months.map((month) => (
-                <span className="w-8 text-left" key={month.key}>
-                  {month.label}
-                </span>
-              ))}
-            </div>
-            <div className="flex gap-1">
-              {weeks.map((week, columnIndex) => (
-                <div className="flex flex-col gap-1" key={`${week[0]?.iso ?? `week-${columnIndex}`}-${columnIndex}`}>
-                  {week.map((cell) => {
-                    const background = getCellBackground(palette.hex, cell.level);
-                    return (
-                      <Tooltip key={cell.iso} delayDuration={50}>
-                        <TooltipTrigger asChild>
-                          <div
-                            aria-hidden="true"
-                            className={cn(
-                              "size-3 rounded-[4px] border border-transparent transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                              cell.isFuture && "border-dashed border-border/60 bg-transparent"
-                            )}
-                            style={{
-                              backgroundColor: cell.isFuture ? "transparent" : background,
-                              boxShadow: cell.isToday ? `0 0 0 1px ${palette.hex}` : undefined,
-                            }}
-                            tabIndex={cell.isFuture ? -1 : 0}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <p className="text-xs font-medium">{format(cell.date, "PPPP")}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {cell.value > 0 ? `${cell.value} logged` : "No activity"}
-                          </p>
-                        </TooltipContent>
-                      </Tooltip>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </TooltipProvider>
-      <HeatmapLegend hex={palette.hex} target={habit.targetPerDay ?? 1} />
-    </div>
-  );
-}
-
-function alignToWeekStart(date: Date) {
-  const d = new Date(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() - ((day + 6) % 7)); // Monday as start
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function alignToWeekEnd(date: Date) {
-  const d = new Date(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() + (6 - ((day + 6) % 7)));
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
-
-function buildWeeks(
-  habit: Habit,
-  startDate: Date,
-  endDate: Date,
-  map: Record<string, number>
-): HeatmapCell[][] {
-  const cells: HeatmapCell[] = [];
-  const cursor = new Date(startDate);
-  const today = new Date();
-  const target = habit.targetPerDay && habit.targetPerDay > 0 ? habit.targetPerDay : 1;
-
-  while (!isAfter(cursor, endDate)) {
-    const iso = cursor.toISOString().slice(0, 10);
-    const value = map[iso] ?? 0;
-    const level = computeLevel(value, target);
-    const isToday = isSameDay(cursor, today);
-    const isFuture = cursor > today;
-
-    cells.push({
-      date: new Date(cursor),
-      iso,
-      value,
-      level,
-      isFuture,
-      isToday,
-    });
+function buildDays(start: string, today: string) {
+  const cursor = new Date(`${start}T00:00:00`);
+  const days = [];
+  for (let iso = start; iso <= today; iso = localDayISO(cursor)) {
+    const month = cursor.getDate() === 1 || iso === start ? format(cursor, "MMM") : "";
+    days.push({ iso, month, weekday: (cursor.getDay() + 6) % 7 });
     cursor.setDate(cursor.getDate() + 1);
   }
-
-  const weeks: HeatmapCell[][] = [];
-  for (let i = 0; i < cells.length; i += 7) {
-    weeks.push(cells.slice(i, i + 7));
-  }
-  return weeks;
+  return days;
 }
 
-function computeLevel(value: number, target: number) {
-  if (value <= 0) return 0;
-  const ratio = value / target;
-  if (ratio >= 1.75) return 4;
-  if (ratio >= 1.25) return 3;
-  if (ratio >= 0.75) return 2;
-  return 1;
-}
+const keySteps: Record<string, number> = {
+  ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1,
+};
 
-function extractMonthLabels(startDate: Date, weeks: HeatmapCell[][]) {
-  const labels: Array<{ key: string; label: string }> = [];
-  let lastLabel: string | null = null;
-  const startMonth = startDate.getMonth();
-  const startYear = startDate.getFullYear();
+export function HabitHeatmap({ history, start, today, hex, target }: HeatmapProps) {
+  const days = useMemo(() => buildDays(start, today), [start, today]);
+  const [selected, setSelected] = useState<string>();
+  const scroll = useRef<HTMLDivElement>(null);
+  const active = selected && selected >= start && selected <= today ? selected : today;
+  const colors = ["var(--muted)", ...[1, 2, 3, 4].map(level => getCellBackground(hex, level))];
 
-  weeks.forEach((week, index) => {
-    const firstCell = week[0];
-    if (!firstCell) {
-      labels.push({ key: `week-${index}`, label: "" });
-      return;
-    }
+  useEffect(() => {
+    const viewport = scroll.current;
+    if (!viewport) return;
+    // Keep the current day visible when rotating a phone or resizing the window.
+    const showLatest = () => { viewport.scrollLeft = viewport.scrollWidth; };
+    showLatest();
+    const observer = new ResizeObserver(showLatest);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [start, today]);
 
-    const anchor =
-      week.find((cell) => cell.date.getDate() === 1) ??
-      (index === 0
-        ? week.find((cell) => cell.date.getMonth() === startMonth && cell.date.getFullYear() === startYear) ?? firstCell
-        : undefined);
-
-    if (!anchor) {
-      labels.push({ key: `${firstCell.iso}-blank`, label: "" });
-      return;
-    }
-
-    const monthLabel = format(anchor.date, "MMM");
-    if (monthLabel === lastLabel) {
-      labels.push({ key: `${firstCell.iso}-blank`, label: "" });
-      return;
-    }
-
-    lastLabel = monthLabel;
-    labels.push({ key: anchor.iso, label: monthLabel });
-  });
-
-  return labels;
-}
-
-function HeatmapLegend({ hex, target }: { hex: string; target: number }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span>Less</span>
-      <div className="flex items-center gap-1">
-        {[0, 1, 2, 3, 4].map((level) => (
-          <span
-            key={level}
-            className="size-4 rounded-sm border border-border/60"
-            style={{ backgroundColor: getCellBackground(hex, level) }}
-          />
-        ))}
+    <div className="space-y-3">
+      <div className="flex gap-2 text-xs text-muted-foreground">
+        <div className="grid auto-rows-4 gap-1 pt-6">
+          <span>Mon</span>
+          <span className="row-start-3">Wed</span>
+          <span className="row-start-5">Fri</span>
+          <span className="row-start-7">Sun</span>
+        </div>
+        <div ref={scroll} className="overflow-x-auto pb-2">
+          <div
+            className="grid w-max grid-flow-col auto-cols-4 grid-rows-[1rem_repeat(7,1rem)] gap-1 px-1 pt-1"
+            onKeyDown={event => {
+              const index = Number((event.target as HTMLElement).dataset.index);
+              const step = keySteps[event.key];
+              if (!step || !Number.isInteger(index)) return;
+              event.preventDefault();
+              const next = Math.min(days.length - 1, Math.max(0, index + step));
+              event.currentTarget.querySelector<HTMLButtonElement>(`[data-index="${next}"]`)?.focus();
+            }}
+          >
+            {days.map(({ iso, weekday, month }, index) => {
+              const value = history.get(iso) ?? 0;
+              const level = Math.min(4, Math.ceil(4 * value / target));
+              const column = Math.floor((days[0].weekday + index) / 7) + 1;
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  data-index={index}
+                  tabIndex={iso === active ? 0 : -1}
+                  aria-label={`${iso}, ${value} logged`}
+                  aria-current={iso === today ? "date" : undefined}
+                  className="relative size-4 rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-1"
+                  style={{
+                    gridRow: weekday + 2,
+                    gridColumn: column,
+                    backgroundColor: colors[level],
+                    boxShadow: iso === active ? `0 0 0 1px var(--background), 0 0 0 2px ${hex}` : undefined,
+                  }}
+                  onPointerEnter={() => setSelected(iso)}
+                  onClick={() => setSelected(iso)}
+                  onFocus={() => setSelected(iso)}
+                >
+                  {month && (index === 0 || index >= 7) && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-0 text-[11px]"
+                      style={{ top: `-${(weekday + 1) * 1.25}rem` }}
+                    >{month}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
-      <span>More</span>
-      <span className="ml-auto sm:ml-4">
-        Target {target}
-        /day
-      </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <output className="text-foreground">
+          {format(new Date(`${active}T00:00:00`), "EEE, MMM d, yyyy")} · {history.get(active) ?? 0} / {target}
+        </output>
+        <span className="flex items-center gap-1">
+          Less
+          {colors.map(color => <span key={color} className="size-3 rounded-sm" style={{ backgroundColor: color }} />)}
+          More
+        </span>
+      </div>
     </div>
   );
 }

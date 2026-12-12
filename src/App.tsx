@@ -1,45 +1,33 @@
-import { useState } from "react";
-
+import { lazy, Suspense } from "react";
 import { AppProvider, markStarted, useAppContext } from "@/contexts/AppContext";
-import { Container } from "@/components/Container";
-import { Header } from "@/components/Header";
 import { ThemeProvider } from "@/contexts/ThemeContext";
-import { Dashboard } from "@/components/Dashboard";
-import { CreateHabitDialog } from "@/components/CreateHabitDialog";
-import { Landing } from "@/components/landing/Landing";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
-function App() {
+const Tracker = lazy(() => import("./components/Tracker"));
+const Landing = lazy(() => import("./components/landing/Landing"));
+
+export default function App() {
   return (
-    <ThemeProvider defaultTheme="dark" storageKey="ui-theme">
-      <AppProvider>
-        <Routes />
-      </AppProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider defaultTheme="dark" storageKey="ui-theme">
+        <AppProvider>
+          <Suspense fallback={<p className="p-8 text-center" role="status">Loading habits…</p>}>
+            <Routes />
+          </Suspense>
+        </AppProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 
 function Routes() {
   const { state, dispatch } = useAppContext();
-  const [createOpen, setCreateOpen] = useState(false);
+  if (state.route !== "home") return <Tracker />;
 
-  if (state.route === "home") {
-    return (
-      <Landing
-        onStart={() => {
-          markStarted();
-          dispatch({ type: "SET_ROUTE", payload: { route: "today" } });
-        }}
-      />
-    );
-  }
-
-  return (
-    <Container>
-      <Header onCreateRequest={() => setCreateOpen(true)} />
-      <Dashboard onCreateRequest={() => setCreateOpen(true)} />
-      <CreateHabitDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </Container>
-  );
+  return <Landing onStart={() => {
+    markStarted();
+    window.scrollTo(0, 0);
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    dispatch({ type: "SET_ROUTE", payload: { route: "today" } });
+  }} />;
 }
-
-export default App;

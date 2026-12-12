@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useHabits, useTodaySummary } from "@/hooks/useDB";
-import { toggleToday, decrementToday } from "@/db/repo";
+import { adjustToday } from "@/db/repo";
 import type { HabitId } from "@/db/database.type";
 import { NoHabitsPlaceholder } from "@/components/NoHabitsPlaceholder";
 import { TodaySwipeList } from "@/components/TodaySwipeList";
@@ -34,59 +34,19 @@ export function TodayView({ onCreateRequest }: TodayViewProps) {
     [habits, todayMap]
   );
 
-  const handleMarkComplete = useCallback(
-    async (habitId: HabitId) => {
-      const entry = items.find((item) => item.habit.id === habitId);
-      if (!entry || entry.count >= entry.target) return;
-      let shouldProceed = true;
-      setPending((prev) => {
-        if (prev[habitId]) {
-          shouldProceed = false;
-          return prev;
-        }
-        return { ...prev, [habitId]: true };
-      });
-      if (!shouldProceed) return;
-      try {
-        await toggleToday(habitId);
-      } finally {
-        setPending((prev) => {
-          if (!prev[habitId]) return prev;
-          const next = { ...prev };
-          delete next[habitId];
-          return next;
-        });
-      }
-    },
-    [items, toggleToday]
-  );
-
-  const handleMarkIncomplete = useCallback(
-    async (habitId: HabitId) => {
-      const entry = items.find((item) => item.habit.id === habitId);
-      if (!entry || entry.count <= 0) return;
-      let shouldProceed = true;
-      setPending((prev) => {
-        if (prev[habitId]) {
-          shouldProceed = false;
-          return prev;
-        }
-        return { ...prev, [habitId]: true };
-      });
-      if (!shouldProceed) return;
-      try {
-        await decrementToday(habitId);
-      } finally {
-        setPending((prev) => {
-          if (!prev[habitId]) return prev;
-          const next = { ...prev };
-          delete next[habitId];
-          return next;
-        });
-      }
-    },
-    [items, decrementToday]
-  );
+  const [error, setError] = useState("");
+  async function adjust(habitId: HabitId, delta: 1 | -1) {
+    if (pending[habitId]) return;
+    setPending(prev => ({ ...prev, [habitId]: true }));
+    setError("");
+    try {
+      await adjustToday(habitId, delta);
+    } catch {
+      setError("Could not save your check-in. Check browser storage and try again.");
+    } finally {
+      setPending(prev => ({ ...prev, [habitId]: false }));
+    }
+  }
 
   if (isLoading) {
     return (
@@ -103,11 +63,23 @@ export function TodayView({ onCreateRequest }: TodayViewProps) {
   }
 
   return (
-    <TodaySwipeList
-      items={items}
-      onMarkComplete={handleMarkComplete}
-      onMarkIncomplete={handleMarkIncomplete}
-      pending={pending}
-    />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-xl font-semibold">Today</h2>
+        <p role="status" className="text-sm text-muted-foreground">
+          {items.filter(item => item.count >= item.target).length} of {items.length} targets met
+        </p>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <TodaySwipeList
+        items={items}
+        onMarkComplete={id => void adjust(id, 1)}
+        onMarkIncomplete={id => void adjust(id, -1)}
+        pending={pending}
+      />
+      <p className="text-sm text-muted-foreground">
+        Tap a habit or swipe right to check in. Swipe left to undo.
+      </p>
+    </div>
   );
 }

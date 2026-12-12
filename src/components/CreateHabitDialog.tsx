@@ -23,10 +23,12 @@ type CreateHabitDialogProps = {
 export function CreateHabitDialog({ open, onOpenChange }: CreateHabitDialogProps) {
   const [name, setName] = useState("");
   const [color, setColor] = useState<HabitColor>("blue");
-  const [targetPerDay, setTargetPerDay] = useState<number | "">("");
+  const [targetPerDay, setTargetPerDay] = useState("");
+  const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const reset = () => {
+    setError("");
     setName("");
     setColor("blue");
     setTargetPerDay("");
@@ -34,19 +36,19 @@ export function CreateHabitDialog({ open, onOpenChange }: CreateHabitDialogProps
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSubmitting) return;
+    setError("");
     setIsSubmitting(true);
     try {
       await createHabit({
         name,
         color,
-        targetPerDay:
-          typeof targetPerDay === "number" && !Number.isNaN(targetPerDay)
-            ? targetPerDay
-            : undefined,
+        targetPerDay: targetPerDay ? Number(targetPerDay) : undefined,
       });
       reset();
       onOpenChange(false);
+    } catch {
+      setError("Could not save this habit. Check browser storage and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -56,11 +58,12 @@ export function CreateHabitDialog({ open, onOpenChange }: CreateHabitDialogProps
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
+        if (isSubmitting) return;
         if (!nextOpen) reset();
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create a habit</DialogTitle>
           <DialogDescription>Pick a color and name to start tracking streaks.</DialogDescription>
@@ -78,13 +81,14 @@ export function CreateHabitDialog({ open, onOpenChange }: CreateHabitDialogProps
           </div>
           <div className="space-y-3">
             <Label>Color</Label>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-3 gap-2 sm:grid-cols-4">
               {HABIT_COLOR_CHOICES.map((option) => {
                 const isActive = option.value === color;
                 return (
                   <button
                     key={option.value}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setColor(option.value)}
                     className={cn(
                       "flex items-center gap-2 rounded-lg border border-transparent bg-muted/40 px-3 py-2 text-left transition hover:border-border/80 hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
@@ -109,17 +113,16 @@ export function CreateHabitDialog({ open, onOpenChange }: CreateHabitDialogProps
               id="habit-target"
               type="number"
               min={1}
+              max={Number.MAX_SAFE_INTEGER}
               step={1}
               placeholder="1"
               value={targetPerDay}
-              onChange={(event) => {
-                const next = event.target.value;
-                setTargetPerDay(next === "" ? "" : Number.parseInt(next, 10));
-              }}
+              onChange={(event) => setTargetPerDay(event.target.value)}
             />
           </div>
+          {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="ghost" disabled={isSubmitting} onClick={() => { reset(); onOpenChange(false); }}>
               Cancel
             </Button>
             <Button type="submit" disabled={!name.trim() || isSubmitting}>

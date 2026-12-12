@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, ChevronRight, Loader2, Undo2 } from "lucide-react";
+import { Check, Plus, Loader2, Undo2 } from "lucide-react";
 
 import type { Habit, HabitId } from "@/db/database.type";
 import { HABIT_COLOR_CONFIG } from "@/constants/colors";
@@ -113,7 +113,7 @@ function SwipeHabitRow({
   onMarkComplete,
   onMarkIncomplete,
 }: SwipeHabitRowProps) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: habit.id,
     disabled: isPending,
   });
@@ -132,20 +132,17 @@ function SwipeHabitRow({
   const undoWidth = `${Math.min(leftProgress * 100, 100)}%`;
 
   const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        if (!isPending) onMarkComplete();
-      } else if (event.key === "Backspace" || event.key === "Delete") {
+    (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === "Backspace" || event.key === "Delete") {
         event.preventDefault();
         if (!isPending && canUndo) onMarkIncomplete();
       }
     },
-    [canUndo, isPending, onMarkComplete, onMarkIncomplete]
+    [canUndo, isPending, onMarkIncomplete]
   );
 
   return (
-    <div className="relative select-none">
+    <div className="relative overflow-hidden rounded-xl select-none">
       <div className="absolute inset-0 overflow-hidden rounded-xl pointer-events-none">
         <div
           className="absolute inset-y-0 left-0 rounded-xl transition-all duration-150 ease-out"
@@ -164,16 +161,20 @@ function SwipeHabitRow({
           }}
         />
       </div>
-      <div
+      <button
+        type="button"
         ref={setNodeRef}
         {...listeners}
-        {...attributes}
-        role="button"
-        tabIndex={0}
         onKeyDown={handleKeyDown}
-        aria-pressed={isComplete}
+        aria-disabled={isPending || isComplete}
+        aria-label={`${habit.name}, ${count} of ${target}. ${isComplete ? "Target met" : "Check in"}`}
+        onClick={() => {
+          if (!isPending && !isComplete) onMarkComplete();
+        }}
         className={cn(
-          "relative flex items-center justify-between gap-4 rounded-xl border border-border/60 bg-background px-4 py-4 shadow-sm transition-colors",
+          "relative flex w-full items-center justify-between text-left focus-visible:outline-2 focus-visible:-outline-offset-2 gap-4 rounded-xl border border-border/60 bg-background px-4 py-4 shadow-sm transition-colors",
+          canUndo && "pr-14",
+          !isComplete && "cursor-pointer",
           isComplete && "border-transparent bg-background/80"
         )}
         style={{
@@ -187,10 +188,10 @@ function SwipeHabitRow({
           touchAction: "pan-y",
         }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
           <span
             aria-hidden="true"
-            className="inline-flex h-3 w-3 rounded-full ring-1 ring-foreground/30"
+            className="inline-flex h-3 w-3 shrink-0 rounded-full ring-1 ring-foreground/30"
             style={{ backgroundColor: palette.hex }}
           />
           <div>
@@ -210,7 +211,18 @@ function SwipeHabitRow({
             canUndo={canUndo}
           />
         </div>
-      </div>
+      </button>
+      {canUndo && !isDragging && (
+        <button
+          type="button"
+          aria-label={`Undo check-in for ${habit.name}`}
+          disabled={isPending}
+          onClick={onMarkIncomplete}
+          className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Undo2 className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
@@ -252,17 +264,15 @@ function SwipeIndicator({
   if (rightProgress > 0) {
     return (
       <div className="flex items-center gap-1 text-xs font-medium" style={{ color }}>
-        <ChevronRight className="h-4 w-4" />
+        <Plus className="h-4 w-4" />
         <span>Swipe</span>
       </div>
     );
   }
   return (
-    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-      <ChevronRight className="h-4 w-4" style={{ color }} />
-      <span className="font-medium" style={{ color }}>
-        Swipe
-      </span>
+    <div className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-foreground">
+      <Plus className="size-4" />
+      Check in
     </div>
   );
 }

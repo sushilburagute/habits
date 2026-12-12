@@ -1,107 +1,70 @@
-import { useEffect, useState } from "react";
-import { onDBEvent } from "../db/sync";
-import { getAllHabits, getMonthMap, computeStreaks, getAllToday, getRangeMap } from "../db/repo";
-import type { Habit, HabitId } from "../db/database.type";
+import { useCallback, useEffect, useState } from "react";
+import { onDBEvent, type DBEventName } from "../db/sync";
+import { getAllHabits, getAllTicks, getAllToday } from "../db/repo";
 import { localDayISO } from "../db/time";
 
-export function useHabits(): { habits: Array<Habit>; isLoading: boolean } {
-  const [habits, setHabits] = useState<Array<Habit>>([]);
-  const [isLoading, setIsLoading] = useState(true);
+const habitEvents: DBEventName[] = ["habit:created", "habit:updated"];
+const tickEvents: DBEventName[] = ["tick:changed"];
+
+function useQuery<T>(query: () => Promise<T>, events: DBEventName[]) {
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState<Error>();
   useEffect(() => {
-    let mounted = true;
-    let isInitialLoad = true;
+    let revision = 0;
     const load = async () => {
-      if (isInitialLoad) setIsLoading(true);
-      const list = await getAllHabits();
-      if (!mounted) return;
-      setHabits(list);
-      setIsLoading(false);
-      isInitialLoad = false;
+      const request = ++revision;
+      try {
+        const result = await query();
+        if (request === revision) setData(result);
+      } catch (cause) {
+        if (request === revision) setError(new Error("Could not read habit data.", { cause }));
+      }
     };
     void load();
-    const off1 = onDBEvent("habit:created", () => void load());
-    const off2 = onDBEvent("habit:updated", () => void load());
+    const unsubscribe = events.map((event) => onDBEvent(event, load));
     return () => {
-      mounted = false;
-      off1();
-      off2();
+      revision++;
+      unsubscribe.forEach((off) => off());
+    };
+  }, [query, events]);
+  if (error) throw error;
+  return data;
+}
+
+export function useLocalDay() {
+  const [day, setDay] = useState(() => localDayISO(new Date()));
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      const now = new Date();
+      setDay(localDayISO(now));
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refresh, midnight.getTime() - now.getTime());
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  return { habits, isLoading };
+  return day;
 }
 
-export function useMonthMap(habitId: HabitId, year: number, month1to12: number) {
-  const [map, setMap] = useState<Record<string, number>>({});
-  useEffect(() => {
-    let mounted = true;
-    getMonthMap(habitId, year, month1to12).then((m) => mounted && setMap(m));
-    const off = onDBEvent("tick:changed", (key) => {
-      if (key.startsWith(`${habitId}:`))
-        getMonthMap(habitId, year, month1to12).then((m) => mounted && setMap(m));
-    });
-    return () => {
-      mounted = false;
-      off();
-    };
-  }, [habitId, year, month1to12]);
-  return map;
-}
-
-export function useStreaks(habitId: HabitId) {
-  const [s, setS] = useState<{ current: number; longest: number }>({ current: 0, longest: 0 });
-  useEffect(() => {
-    let mounted = true;
-    computeStreaks(habitId).then((x) => mounted && setS(x));
-    const off = onDBEvent("tick:changed", (key) => {
-      if (key.startsWith(`${habitId}:`)) computeStreaks(habitId).then((x) => mounted && setS(x));
-    });
-    return () => {
-      mounted = false;
-      off();
-    };
-  }, [habitId]);
-  return s;
+export function useHabits() {
+  const habits = useQuery(getAllHabits, habitEvents);
+  return { habits: habits ?? [], isLoading: !habits };
 }
 
 export function useTodaySummary() {
-  const [rows, setRows] = useState<Array<{ habitId: HabitId; count: number }>>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  useEffect(() => {
-    let mounted = true;
-    let isInitialLoad = true;
-    const load = async () => {
-      if (isInitialLoad) setIsLoading(true);
-      const result = await getAllToday();
-      if (!mounted) return;
-      setRows(result);
-      setIsLoading(false);
-      isInitialLoad = false;
-    };
-    void load();
-    const off = onDBEvent("tick:changed", () => void load());
-    return () => {
-      mounted = false;
-      off();
-    };
-  }, []);
-  return { rows, isLoading };
+  const day = useLocalDay();
+  const query = useCallback(() => getAllToday(day), [day]);
+  const rows = useQuery(query, tickEvents);
+  return { rows: rows ?? [], isLoading: !rows };
 }
 
-export function useRangeMap(habitId: HabitId, start: Date, end: Date) {
-  const [map, setMap] = useState<Record<string, number>>({});
-  const startISO = localDayISO(start);
-  const endISO = localDayISO(end);
-  useEffect(() => {
-    let mounted = true;
-    getRangeMap(habitId, startISO, endISO).then((m) => mounted && setMap(m));
-    const off = onDBEvent("tick:changed", (key) => {
-      if (key.startsWith(`${habitId}:`))
-        getRangeMap(habitId, startISO, endISO).then((m) => mounted && setMap(m));
-    });
-    return () => {
-      mounted = false;
-      off();
-    };
-  }, [habitId, startISO, endISO]);
-  return map;
+export function useTicks() {
+  return useQuery(getAllTicks, tickEvents);
 }

@@ -6,10 +6,12 @@ export type DBEventName = "habit:created" | "habit:updated" | "tick:changed";
 export function onDBEvent(name: DBEventName, handler: (detail: string) => void) {
   const h = (e: Event) => handler((e as CustomEvent<string>).detail);
   bus.addEventListener(name, h);
-  chan?.addEventListener("message", (ev) => {
+  const receive = (ev: MessageEvent) => {
     if (ev.data?.name === name) handler(ev.data.detail as string);
-  });
+  };
+  chan?.addEventListener("message", receive);
   return () => {
+    chan?.removeEventListener("message", receive);
     bus.removeEventListener(name, h);
   };
 }

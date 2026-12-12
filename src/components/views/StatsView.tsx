@@ -1,5 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { Award, CalendarDays, Flame, Target, TrendingUp } from "lucide-react";
 
 import { useHabits } from "@/hooks/useDB";
@@ -36,18 +36,18 @@ export function StatsView({ onCreateRequest }: StatsViewProps) {
   }
 
   const lastActivityCopy = summary.lastEntryDate
-    ? formatDistanceToNow(dateFromISO(summary.lastEntryDate), { addSuffix: true })
+    ? format(dateFromISO(summary.lastEntryDate), "MMM d, yyyy")
     : "No activity yet";
 
   const metrics = [
     {
       title: "Total habits",
       value: numberFormatter.format(summary.totalHabits),
-      description: "Active trackers in your library",
+      description: "Tracked habits",
       icon: Target,
     },
     {
-      title: "Total completions",
+      title: "Total check-ins",
       value: numberFormatter.format(summary.totalCompletions),
       description: "All-time check-ins",
       icon: TrendingUp,
@@ -55,13 +55,13 @@ export function StatsView({ onCreateRequest }: StatsViewProps) {
     {
       title: "Last 30 days",
       value: numberFormatter.format(summary.completionsLast30),
-      description: "Marks logged recently",
+      description: "Check-ins",
       icon: Flame,
     },
     {
       title: "Active days",
       value: numberFormatter.format(summary.activeDays),
-      description: `Last activity ${lastActivityCopy}`,
+      description: summary.lastEntryDate ? `Last active ${lastActivityCopy}` : lastActivityCopy,
       icon: CalendarDays,
     },
   ];
@@ -72,8 +72,8 @@ export function StatsView({ onCreateRequest }: StatsViewProps) {
     summary.leaderboard.reduce((max, entry) => Math.max(max, entry.longest), 0) || 1;
 
   return (
-    <div className="space-y-8">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-8 [overflow-wrap:anywhere]">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map((metric) => (
           <MetricCard key={metric.title} {...metric} />
         ))}
@@ -111,7 +111,7 @@ export function StatsView({ onCreateRequest }: StatsViewProps) {
       <Card>
         <CardHeader>
           <CardTitle>Current streak leaderboard</CardTitle>
-          <CardDescription>Top habits ranked by ongoing streak length.</CardDescription>
+          <CardDescription>One check-in keeps a streak going, even before you reach your daily target.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {summary.leaderboard.length === 0 ? (
@@ -130,7 +130,7 @@ export function StatsView({ onCreateRequest }: StatsViewProps) {
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {entry.lastMarkedOn
-                          ? `Last mark ${formatDistanceToNow(dateFromISO(entry.lastMarkedOn), { addSuffix: true })}`
+                          ? `Last mark ${format(dateFromISO(entry.lastMarkedOn), "MMM d, yyyy")}`
                           : "No marks yet"}
                       </p>
                     </div>
@@ -174,14 +174,14 @@ type MetricCardProps = {
 
 function MetricCard({ title, value, description, icon: Icon }: MetricCardProps) {
   return (
-    <Card className="border border-border/60 bg-background/70 backdrop-blur">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+    <Card className="border border-border/60 bg-background/70 max-sm:gap-2 max-sm:py-4">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 max-sm:px-3 max-sm:pb-0">
         <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-        <Icon className="h-5 w-5 text-muted-foreground" />
+        <Icon className="hidden h-5 w-5 text-muted-foreground sm:block" />
       </CardHeader>
-      <CardContent>
+      <CardContent className="max-sm:px-3">
         <div className="text-2xl font-semibold tracking-tight">{value}</div>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{description}</p>
       </CardContent>
     </Card>
   );
@@ -215,7 +215,7 @@ function InsightTimelineCard({ timeline }: InsightTimelineCardProps) {
         <div className="space-y-3">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Streak watch</h4>
           {timeline.atRisk.length === 0 ? (
-            <p className="text-sm text-muted-foreground">All habits are caught up for today. Keep the momentum going!</p>
+            <p className="text-sm text-muted-foreground">No active streaks need a check-in today.</p>
           ) : (
             <ul className="space-y-2">
               {timeline.atRisk.map((entry) => (
@@ -226,7 +226,7 @@ function InsightTimelineCard({ timeline }: InsightTimelineCardProps) {
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {entry.lastMarkedOn
-                      ? `Last mark ${formatDistanceToNow(dateFromISO(entry.lastMarkedOn), { addSuffix: true })}.`
+                      ? `Last mark ${format(dateFromISO(entry.lastMarkedOn), "MMM d, yyyy")}.`
                       : "Track this habit today to build a streak."}{" "}
                     Log today to keep it alive.
                   </p>
@@ -291,7 +291,7 @@ function TrendList({ title, points, kind }: TrendListProps) {
 function StatsViewSkeleton() {
   return (
     <div className="space-y-8">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
           <Card key={`metric-skeleton-${index}`} className="border border-border/60 bg-background/70 backdrop-blur">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">

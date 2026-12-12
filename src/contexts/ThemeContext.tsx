@@ -27,31 +27,39 @@ export function ThemeProvider({
   storageKey = "ui-theme",
   ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
-  );
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved === "dark" || saved === "light" || saved === "system") return saved;
+    } catch {
+      // Storage may be blocked by browser settings.
+    }
+    return defaultTheme;
+  });
 
   useEffect(() => {
-    const root = window.document.documentElement;
-
-    root.classList.remove("light", "dark");
-
-    if (theme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-
-      root.classList.add(systemTheme);
-      return;
+    const root = document.documentElement;
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    function apply() {
+      const dark = theme === "dark" || (theme === "system" && scheme.matches);
+      root.classList.toggle("dark", dark);
+      root.classList.toggle("light", !dark);
+      root.style.colorScheme = dark ? "dark" : "light";
     }
-
-    root.classList.add(theme);
+    apply();
+    if (theme !== "system") return;
+    scheme.addEventListener("change", apply);
+    return () => scheme.removeEventListener("change", apply);
   }, [theme]);
 
   const value = {
     theme,
     setTheme: (theme: Theme) => {
-      localStorage.setItem(storageKey, theme);
+      try {
+        localStorage.setItem(storageKey, theme);
+      } catch {
+        // Keep the preference in memory for this visit.
+      }
       setTheme(theme);
     },
   };
