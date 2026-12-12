@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Moon, Sun } from "lucide-react";
 
 import type { HabitColor } from "@/db/database.type";
 import { HABIT_COLOR_CONFIG } from "@/constants/colors";
@@ -7,7 +7,7 @@ import { REPO_URL } from "@/constants/landing";
 import { getCellBackground } from "@/lib/heatmap";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/Container";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTheme } from "@/contexts/ThemeContext";
 import { YearGrid } from "@/components/landing/YearGrid";
 import "./landing.css";
 
@@ -25,6 +25,7 @@ type LandingProps = {
 };
 
 export default function Landing({ onStart }: LandingProps) {
+  const { theme, setTheme } = useTheme();
   // Arriving from the app's wordmark should land at the top of the page.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -39,7 +40,16 @@ export default function Landing({ onStart }: LandingProps) {
             <span className="font-mono lowercase text-foreground">habits</span>
           </div>
           <div className="flex items-center gap-2">
-            <ThemeToggle />
+            <label className="relative grid size-9 place-items-center rounded-md border bg-background shadow-xs focus-within:ring-2 dark:bg-input/30">
+              <Sun className="size-4 dark:hidden" /><Moon className="hidden size-4 dark:block" />
+              <select aria-label="Appearance" className="absolute inset-0 w-full cursor-pointer bg-background opacity-0"
+                value={theme} onChange={event => setTheme(event.target.value as typeof theme)}>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="amoled">AMOLED</option>
+                <option value="system">System</option>
+              </select>
+            </label>
             <Button variant="outline" size="icon" asChild>
               <a href={REPO_URL} target="_blank" rel="noreferrer" aria-label="Source on GitHub">
                 <Github className="h-[1.2rem] w-[1.2rem]" />
@@ -120,7 +130,7 @@ export default function Landing({ onStart }: LandingProps) {
             <ol className="grid gap-10 sm:grid-cols-3">
               {INSTALL_STEPS.map((step, index) => (
                 <li key={step}>
-                  <span className="font-mono text-sm text-muted-foreground/60">
+                  <span className="font-mono text-sm text-muted-foreground">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <p className="mt-3 text-muted-foreground">{step}</p>
@@ -290,7 +300,7 @@ const FAQ = [
   {
     question: "Does it sync between devices?",
     answer:
-      "No. Export a backup on one device and import it on the other. Importing replaces what is currently stored.",
+      "You can sync manually through a shared folder in supported browsers, or move an encrypted backup between devices. Restoring a backup replaces local history.",
   },
   {
     question: "Do I need an account?",

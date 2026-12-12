@@ -1,3 +1,4 @@
+import { groupYears } from "./yearIndex";
 import { getDB } from "./index";
 import { emitDBEvent } from "./sync";
 import type { Habit } from "./database.type";
@@ -87,7 +88,7 @@ export async function seedExample() {
 
   // Check names inside the write transaction so simultaneous tabs cannot seed twice.
   const db = await getDB();
-  const tx = db.transaction(["habits", "ticks"], "readwrite");
+  const tx = db.transaction(["habits", "ticks", "years"], "readwrite");
   const habits = tx.objectStore("habits");
   const ticks = tx.objectStore("ticks");
   const byName = habits.index("byName");
@@ -96,6 +97,7 @@ export async function seedExample() {
       if (await byName.getKey(example.habit.name) !== undefined) return false;
       await Promise.all([
         habits.add(example.habit),
+        ...groupYears(example.ticks).map(group => tx.objectStore("years").add(group)),
         ...example.ticks.map((tick) => ticks.add(tick)),
       ]);
       return true;

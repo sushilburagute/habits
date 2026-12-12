@@ -44,7 +44,7 @@ describe("streaks and stats", () => {
   });
 
   it("uses Monday weeks, ignores future marks and includes exactly 30 local days", async () => {
-    const habit = await createHabit({ name: "Read", color: "blue", targetPerDay: 2 });
+    const habit = await createHabit({ name: "Read", color: "blue", targetPerDay: 1 });
     const ticks = ["2026-10-31", "2026-11-01", "2026-11-28", "2026-11-29", "2026-12-01"]
       .map(date => ({ habitId: habit.id, date, count: 1 }));
     const stats = summarize([habit], ticks, "2026-11-30");

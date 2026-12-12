@@ -26,7 +26,6 @@
   position: relative;
   aspect-ratio: 1;
   cursor: crosshair;
-  perspective: 130px;
   border-radius: 15%;
 }
 .year-day span {
@@ -35,7 +34,7 @@
   inset: 0;
   border-radius: inherit;
   background: linear-gradient(145deg, #ffffff12, transparent 65%), var(--face);
-  transform: translateY(calc(-.75 * var(--lift))) rotateX(19deg) translateZ(var(--lift));
+  transform: translateY(calc(-1.08 * var(--lift))) scaleY(.95);
   box-shadow:
     inset 0 1px #ffffff24,
     inset 1px 0 #ffffff0d,
@@ -57,6 +56,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .year-day span { transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
   .year-day:focus-visible, .year-day:enabled:hover { --lift: 9px; }
+  .year-day:focus-visible span, .year-day:enabled:hover span {
+    transform: perspective(130px) translateY(calc(-.75 * var(--lift))) rotateX(19deg) translateZ(var(--lift));
+  }
   .year-day:enabled:active { --lift: 0px; }
   .year-grid { animation: settle-year 580ms ease-out; }
   @keyframes settle-year {

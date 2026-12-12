@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { onDBEvent, type DBEventName } from "../db/sync";
-import { getAllHabits, getAllTicks, getAllToday } from "../db/repo";
+import { getAllHabits } from "../db/repo";
+import { readTicks } from "./ticks";
+import type { DailyTick } from "../db/database.type";
 import { localDayISO } from "../db/time";
 
 const habitEvents: DBEventName[] = ["habit:created", "habit:updated"];
-const tickEvents: DBEventName[] = ["tick:changed"];
 
-function useQuery<T>(query: () => Promise<T>, events: DBEventName[]) {
+export function useQuery<T>(query: () => Promise<T>, events: DBEventName[]) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<Error>();
   useEffect(() => {
@@ -58,13 +59,30 @@ export function useHabits() {
   return { habits: habits ?? [], isLoading: !habits };
 }
 
-export function useTodaySummary() {
-  const day = useLocalDay();
-  const query = useCallback(() => getAllToday(day), [day]);
-  const rows = useQuery(query, tickEvents);
-  return { rows: rows ?? [], isLoading: !rows };
-}
-
-export function useTicks() {
-  return useQuery(getAllTicks, tickEvents);
+export function useTicks(start?: string, end?: string) {
+  const [snapshot, setSnapshot] = useState<{ start?: string; end?: string; rows: DailyTick[] }>();
+  const [error, setError] = useState<Error>();
+  useEffect(() => {
+    let active = true;
+    let current: DailyTick[] | undefined;
+    // Serialize edits that arrive during the initial load or another read.
+    let pending = Promise.resolve();
+    function load(detail?: string) {
+      pending = pending.then(async () => {
+        if (!active) return;
+        current = await readTicks(start, end, current, detail);
+        if (active) setSnapshot({ start, end, rows: current });
+      }).catch(cause => {
+        if (active) setError(new Error("Could not load activity.", { cause }));
+      });
+    }
+    load();
+    const off = onDBEvent("tick:changed", load);
+    return () => {
+      active = false;
+      off();
+    };
+  }, [start, end]);
+  if (error) throw error;
+  return snapshot && snapshot.start === start && snapshot.end === end ? snapshot.rows : undefined;
 }

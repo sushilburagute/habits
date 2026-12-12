@@ -1,47 +1,41 @@
-import { Flame } from "lucide-react";
-import type { Habit } from "@/db/database.type";
-import { streaksForDays } from "@/db/time";
+import { useState } from "react";
+import { ChartNoAxesColumn } from "lucide-react";
 import { HABIT_COLOR_CONFIG } from "@/constants/colors";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { HabitHeatmap } from "@/components/HabitHeatmap";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { HabitHeatmap, type HeatmapProps } from "@/components/HabitHeatmap";
+import { HabitDetails } from "@/features/insights/HabitDetails";
 
-type HabitCardProps = {
-  habit: Habit;
-  history: Map<string, number>;
-  start: string;
-  today: string;
-};
-
-export function HabitCard({ habit, history, start, today }: HabitCardProps) {
-  const { current, longest } = streaksForDays(history.keys(), today);
+export function HabitCard(props: HeatmapProps) {
+  const { habit, history, today } = props;
+  const [open, setOpen] = useState(false);
   const palette = HABIT_COLOR_CONFIG[habit.color];
+  const counts = Array.from(history.values());
+  const reached = counts.filter(value => value >= (habit.targetPerDay ?? 1)).length;
   return (
-    <Card className="min-w-0 overflow-hidden">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-3 text-xl font-semibold [overflow-wrap:anywhere]">
-          <span
-            aria-hidden="true"
-            className="size-4 shrink-0 rounded-full ring-1 ring-foreground/20"
-            style={{ backgroundColor: palette.hex }}
-          />
-          {habit.name}
-        </CardTitle>
-        <CardDescription className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="flex items-center gap-1 text-foreground">
-            <Flame className="size-4 text-orange-500" />
-            {current ? `${current} day streak` : "No active streak"}
-          </span>
-          <span>Longest streak {longest} {longest === 1 ? "day" : "days"}</span>
+    <Card className="habit-history min-w-0 overflow-hidden">
+      <CardHeader data-slot="card-header" className="max-sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex min-w-0 items-center gap-3 text-xl font-semibold [overflow-wrap:anywhere]">
+            <span aria-hidden="true" className="size-4 shrink-0 rounded-full" style={{ backgroundColor: palette.hex }} />
+            {habit.name}
+          </CardTitle>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" variant="outline" aria-label={`Details for ${habit.name}`}>
+                <ChartNoAxesColumn /> Details
+              </Button>
+            </DialogTrigger>
+            {open && <HabitDetails habit={habit} today={today} />}
+          </Dialog>
+        </div>
+        <CardDescription>
+          {habit.archived && "Archived · "}{counts.reduce((sum, count) => sum + count, 0)} check-ins · Daily target met on {reached} {reached === 1 ? "day" : "days"}
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <HabitHeatmap
-          history={history}
-          start={start}
-          today={today}
-          hex={palette.hex}
-          target={habit.targetPerDay ?? 1}
-        />
+      <CardContent data-slot="card-content" className="max-sm:px-4 max-sm:pb-4">
+        <HabitHeatmap {...props} />
       </CardContent>
     </Card>
   );

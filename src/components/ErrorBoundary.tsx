@@ -16,7 +16,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; dashboard?: 
         </h2>
         <p className="my-4 text-muted-foreground">
           {this.props.dashboard
-            ? "Check that your browser allows site storage, then reload. Clearing site data will erase local habits."
+            ? "Check that your browser allows site storage. Close other Habits tabs and reload. Clearing site data will erase local habits."
             : "Check your connection and reload to get the latest app files."}
         </p>
         <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground"

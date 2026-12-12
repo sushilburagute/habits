@@ -1,39 +1,46 @@
 # Habits
 
-A private, offline-first habit tracker. Set daily targets, check in, and see patterns across weeks and months. No account or backend required.
+A private habit tracker with a paintable year, flexible schedules and local insights. No account required. The app stores check-ins in your browser and can reopen offline after its first successful install.
 
-![Habits landing page with the raised year heatmap](docs/landing.png)
+![Interactive year grid on the Habits landing page](docs/landing.png)
 
-[Mobile preview in light mode](docs/mobile.png)
+[Mobile landing page](docs/mobile.png) · [Architecture and storage](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md) · [Changelog](CHANGELOG.md)
 
-## Using Habits
+## Get started
 
-The landing page shows a sample year. Choose a habit from the legend, then tap tiles or drag with a mouse to paint days. Select **Reset demo** to restore the original pattern. Keyboard users can move with the arrow keys and paint with Space or Enter. These examples never write to your workspace.
+Choose **Start tracking**. Pick a template or enter a name, set a daily target, and optionally log your first check-in. Give habits the same routine name to group them. The landing page demo never changes your records.
 
-Choose **Start tracking** to open Today. Returning visitors go directly there. Select the habits wordmark to revisit the demo.
-
-| View | What you can do |
+| View | What to do |
 | --- | --- |
-| Today | Tap a row or swipe right to add one check-in up to the target. Swipe left, select Undo, or press Backspace or Delete on the focused row to subtract one. |
-| Week | Inspect the last 84 days. Tap, hover, or use the arrow keys to see a date and count. |
-| Overall | Explore January 1 through today. Tile intensity shows progress toward the daily target. |
-| Stats | Compare weekly and monthly totals, see the longest streak, and find streaks you can still extend today. |
+| Today | Tap or swipe right to check in. Swipe left, use Undo, or press Backspace or Delete to subtract one. Focus hides completed habits. |
+| Week | Browse 84 days at a time. Open a square to correct a count or clear a day. Use the arrows to move between dates. |
+| Overall | Jump between years, search large collections and switch between flat and raised tiles. Open a habit’s details for consistency and recovery patterns. |
+| Stats | Explore monthly recaps, compare weeks, review streaks and save **Year in pixels** as a square or phone wallpaper. |
 
-One check-in keeps a streak going, even for a habit with a higher target. A streak through yesterday remains active until today ends. Weeks start on Monday. New entries use the device’s local calendar date. Existing records retain their saved dates because they contain no time of day.
+Use the **…** menu on Today to edit, move within a routine, archive or delete a habit. Restore archived habits from the Archived section. Deleting a habit also deletes its history.
 
-## Storage and backups
+Press **Ctrl+K** or **Cmd+K** for quick actions. The appearance menu offers system, light, dark, AMOLED, compact layout and optional reminders. Set a reminder time in the habit editor and allow notifications on each device. The tracker must be running. Background throttling, sleep, or denied permission can prevent delivery. Notifications can display habit names.
 
-Habits and daily counts live in IndexedDB for this browser profile and site origin. Open tabs on the same origin exchange change notifications via BroadcastChannel when supported. Theme and landing-page preferences use localStorage. There is no automatic device sync.
+### How streaks work
 
-- **Backup and restore → Export backup** downloads an unencrypted JSON file. Keep it somewhere private, especially before clearing site data or changing browsers.
-- **Import backup** validates the file and previews the habit and record counts. **Replace workspace** overwrites local habits and history in a single transaction. It does not merge. Version 1 and compatible unversioned backups are supported.
-- **Workspace tools → Seed demo data** adds missing sample habits and their histories. It skips matching names. **Reset workspace** permanently removes all local habits and history after confirmation.
+- A daily or weekday streak advances when you reach the daily target on a scheduled date. Partial check-ins still count toward totals. Today remains open until local midnight.
+- A flexible weekly goal counts distinct qualifying days from Monday through Sunday. Its streak counts weeks.
+- Vacation dates are inclusive. Scheduled days on vacation are skipped. A week with too few available days to meet its goal is neutral.
+- Editing a target or schedule recalculates historical streaks using the new rules. It preserves the logged counts. Older dates stay as originally recorded.
 
-If the dashboard cannot load, check that the browser permits site storage and reload. Avoid clearing site data as a troubleshooting step unless you have a backup.
+### Backups and device sync
 
-## Development
+**Backup and restore** shows storage usage where available and the date of the last export request. It cannot confirm that a download was saved. Set a backup reminder for every 7 or 30 days, or turn it off.
 
-Use Node.js 24 and Yarn Classic 1.22.22 with the checked-in Yarn lockfile.
+1. Export an encrypted file using a passphrase of at least 12 characters. Keep the passphrase separately. There is no password recovery. Plain JSON is also available and exposes all habit data.
+2. Import a backup to validate it and preview the counts. Confirm replacement only after saving a copy of any current data you want to keep. Imports replace the workspace.
+3. For optional device sync, choose **Sync devices** on a browser with directory access. Select a dedicated shared folder, publish a snapshot and wait for your folder provider to finish transferring it. Open the same folder on the second device with the same passphrase. Repeat manually after changes. Keep all snapshot files. If revisions diverge, review the copies and choose one. There is no automatic merge.
+
+Same-origin tabs receive live updates when BroadcastChannel is available. Clearing site data removes local history. Backups protect exported files only. The browser database itself is unencrypted. Habits never stores the passphrase. The folder provider handles file transfer.
+
+## Run locally
+
+Use Node.js 24 and Yarn Classic 1.22.22. Serve on localhost or HTTPS.
 
 ```sh
 corepack enable
@@ -41,31 +48,6 @@ yarn install --frozen-lockfile
 yarn dev
 ```
 
-Open the URL printed by Vite. Use localhost or HTTPS for the secure browser APIs.
-
-| Command | Purpose |
-| --- | --- |
-| `yarn verify` | Run lint, tests, TypeScript, and the production build, as in CI |
-| `yarn lint` | Check TypeScript and React rules |
-| `yarn test` | Run Vitest with fake-indexeddb for storage tests |
-| `yarn typecheck` | Check app and tooling types |
-| `yarn build` | Type-check and generate the production PWA in `dist/` |
-| `yarn preview` | Serve the built app locally |
-
-### Offline smoke test
-
-1. Run `yarn build`, then `yarn preview`. Open the preview in a fresh browser profile.
-2. Wait for the service worker to activate. Create a habit and check in.
-3. Switch the browser network offline. Reload, verify the count, and try another check-in or Undo.
-4. Open Week, Overall, Stats, and the landing page while offline. Restore connectivity before testing updates.
-
-### Code map
-
-- `src/App.tsx` loads the landing page and tracker separately. The service worker precaches both for offline navigation.
-- `src/components/landing/` contains the interactive year grid and CSS for its raised tiles.
-- `src/db/` owns the IndexedDB schema, transactional writes, calendar math, demo data, and change events.
-- `src/hooks/` reads data and computes summaries. History and Stats each load ticks once per refresh.
-- `src/utils/backup.ts` handles export, validation, preview, and transactional replacement.
-- `vite.config.ts` configures React, Tailwind, the manifest, and production service worker.
+`yarn verify` runs lint, unit tests, type-checking, the production build and the JavaScript budget. For browser tests and performance checks, see [Contributing](CONTRIBUTING.md).
 
 [MIT license](LICENSE)

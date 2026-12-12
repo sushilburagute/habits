@@ -18,7 +18,7 @@ beforeEach(async () => {
 
 it.each([
   {},
-  { ...valid, version: 2 },
+  { ...valid, version: 3 },
   { ...valid, habits: [habit, habit] },
   { ...valid, habits: [{ ...habit, color: "constructor" }] },
   { ...valid, habits: [{ ...habit, targetPerDay: -1 }] },

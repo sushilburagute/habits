@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type KeyboardEvent } from "react";
+import { memo, useCallback, useMemo, type KeyboardEvent, type ReactNode } from "react";
 import {
   DndContext,
   type DragEndEvent,
@@ -21,11 +21,13 @@ type TodaySwipeListProps = {
     habit: Habit;
     count: number;
     target: number;
+    weeklyCount?: number;
   }>;
   onMarkComplete: (habitId: HabitId) => void;
   onMarkIncomplete: (habitId: HabitId) => void;
   pending: Record<HabitId, boolean | undefined>;
   threshold?: number;
+  actions: (habit: Habit, pending: boolean, above?: Habit, below?: Habit) => ReactNode;
 };
 
 const DEFAULT_THRESHOLD = 120;
@@ -35,6 +37,7 @@ export function TodaySwipeList({
   onMarkComplete,
   onMarkIncomplete,
   pending,
+  actions,
   threshold = DEFAULT_THRESHOLD,
 }: TodaySwipeListProps) {
   const sensors = useSensors(
@@ -58,7 +61,7 @@ export function TodaySwipeList({
       const habitId = active.id as HabitId;
       const item = itemMap.get(habitId);
       if (!item) return;
-      if (pending[habitId]) return;
+      if (pending[habitId] === true) return;
       if (deltaX >= threshold && item.count < item.target) {
         onMarkComplete(habitId);
         return;
@@ -77,16 +80,11 @@ export function TodaySwipeList({
       onDragEnd={handleDragEnd}
     >
       <div className="space-y-3">
-        {items.map((item) => (
-          <SwipeHabitRow
-            key={item.habit.id}
-            habit={item.habit}
-            count={item.count}
-            target={item.target}
-            threshold={threshold}
-            isPending={Boolean(pending[item.habit.id])}
-            onMarkComplete={() => onMarkComplete(item.habit.id)}
-            onMarkIncomplete={() => onMarkIncomplete(item.habit.id)}
+        {items.map((item, index) => (
+          <TodayRow key={item.habit.id} {...item}
+            above={items[index - 1]?.habit} below={items[index + 1]?.habit}
+            threshold={threshold} isPending={pending[item.habit.id] === true}
+            onMarkComplete={onMarkComplete} onMarkIncomplete={onMarkIncomplete} actions={actions}
           />
         ))}
       </div>
@@ -98,16 +96,36 @@ type SwipeHabitRowProps = {
   habit: Habit;
   count: number;
   target: number;
+  weeklyCount?: number;
   threshold: number;
   isPending: boolean;
   onMarkComplete: () => void;
   onMarkIncomplete: () => void;
 };
 
+// Keep unchanged menus and draggable rows out of the check-in render path.
+const TodayRow = memo(function TodayRow({
+  above, below, onMarkComplete, onMarkIncomplete, actions, ...item
+}: Omit<SwipeHabitRowProps, "onMarkComplete" | "onMarkIncomplete"> &
+  Pick<TodaySwipeListProps, "onMarkComplete" | "onMarkIncomplete" | "actions"> & {
+    above?: Habit; below?: Habit;
+  }) {
+  return (
+    <div className="flex items-center gap-1">
+      <SwipeHabitRow {...item}
+        onMarkComplete={() => onMarkComplete(item.habit.id)}
+        onMarkIncomplete={() => onMarkIncomplete(item.habit.id)}
+      />
+      {actions(item.habit, item.isPending, above, below)}
+    </div>
+  );
+});
+
 function SwipeHabitRow({
   habit,
   count,
   target,
+  weeklyCount,
   threshold,
   isPending,
   onMarkComplete,
@@ -142,7 +160,7 @@ function SwipeHabitRow({
   );
 
   return (
-    <div className="relative overflow-hidden rounded-xl select-none">
+    <div className="relative min-w-0 flex-1 overflow-hidden rounded-xl select-none">
       <div className="absolute inset-0 overflow-hidden rounded-xl pointer-events-none">
         <div
           className="absolute inset-y-0 left-0 rounded-xl transition-all duration-150 ease-out"
@@ -167,13 +185,12 @@ function SwipeHabitRow({
         {...listeners}
         onKeyDown={handleKeyDown}
         aria-disabled={isPending || isComplete}
-        aria-label={`${habit.name}, ${count} of ${target}. ${isComplete ? "Target met" : "Check in"}`}
         onClick={() => {
           if (!isPending && !isComplete) onMarkComplete();
         }}
         className={cn(
-          "relative flex w-full items-center justify-between text-left focus-visible:outline-2 focus-visible:-outline-offset-2 gap-4 rounded-xl border border-border/60 bg-background px-4 py-4 shadow-sm transition-colors",
-          canUndo && "pr-14",
+          "relative flex w-full items-center justify-between text-left focus-visible:outline-2 focus-visible:-outline-offset-2 gap-2 rounded-xl border border-border/60 bg-background px-3 py-4 shadow-sm transition-colors sm:px-4 [[data-density=compact]_&]:py-2",
+          canUndo && "pr-14 sm:pr-14",
           !isComplete && "cursor-pointer",
           isComplete && "border-transparent bg-background/80"
         )}
@@ -198,6 +215,7 @@ function SwipeHabitRow({
             <p className="text-sm font-semibold text-foreground">{habit.name}</p>
             <p className="text-xs text-muted-foreground">
               Today {count} / {target}
+              {habit.weeklyGoal && <span className="block sm:ml-2 sm:inline"> Week {weeklyCount} / {habit.weeklyGoal}</span>}
             </p>
           </div>
         </div>
@@ -247,24 +265,24 @@ function SwipeIndicator({
   }
   if (leftProgress > 0 && canUndo) {
     return (
-      <div className="flex items-center gap-1 text-xs font-medium" style={{ color }}>
-        <Undo2 className="h-4 w-4" />
+      <div className="flex items-center gap-1 text-xs font-medium text-foreground">
+        <Undo2 className="h-4 w-4" style={{ color }} />
         <span>Undo</span>
       </div>
     );
   }
   if (isComplete) {
     return (
-      <div className="flex items-center gap-1 text-xs font-semibold" style={{ color }}>
-        <Check className="h-5 w-5" />
-        <span>Done</span>
+      <div className="flex items-center gap-1 text-xs font-semibold text-foreground">
+        <Check className="h-5 w-5" style={{ color }} />
+        <span className="sr-only sm:not-sr-only">Done</span>
       </div>
     );
   }
   if (rightProgress > 0) {
     return (
-      <div className="flex items-center gap-1 text-xs font-medium" style={{ color }}>
-        <Plus className="h-4 w-4" />
+      <div className="flex items-center gap-1 text-xs font-medium text-foreground">
+        <Plus className="h-4 w-4" style={{ color }} />
         <span>Swipe</span>
       </div>
     );
@@ -272,7 +290,7 @@ function SwipeIndicator({
   return (
     <div className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-foreground">
       <Plus className="size-4" />
-      Check in
+      <span className="sr-only sm:not-sr-only">Check in</span>
     </div>
   );
 }

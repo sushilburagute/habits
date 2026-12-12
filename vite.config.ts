@@ -5,7 +5,7 @@ import path from "node:path";
 import { VitePWA, type VitePWAOptions } from "vite-plugin-pwa";
 
 const pwa: Partial<VitePWAOptions> = {
-  registerType: "autoUpdate", // keep SW fresh
+  registerType: "prompt",
   includeManifestIcons: false, // Workbox already precaches every PNG below.
   manifest: {
     name: "Habits",
@@ -21,6 +21,7 @@ const pwa: Partial<VitePWAOptions> = {
     })),
   },
   workbox: {
+    cleanupOutdatedCaches: true,
     globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"],
     navigateFallback: "/index.html", // SPA fallback
     runtimeCaching: [
@@ -38,6 +39,7 @@ const pwa: Partial<VitePWAOptions> = {
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: { manifest: true },
   plugins: [react(), tailwindcss(), VitePWA(pwa)],
   resolve: {
     alias: {

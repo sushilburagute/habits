@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useState } from "react";
 
-type Theme = "dark" | "light" | "system";
+type Theme = "dark" | "light" | "system" | "amoled";
 
 type ThemeProviderProps = {
   children: React.ReactNode;
@@ -30,7 +30,7 @@ export function ThemeProvider({
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const saved = localStorage.getItem(storageKey);
-      if (saved === "dark" || saved === "light" || saved === "system") return saved;
+      if (saved === "amoled" || saved === "dark" || saved === "light" || saved === "system") return saved;
     } catch {
       // Storage may be blocked by browser settings.
     }
@@ -41,7 +41,8 @@ export function ThemeProvider({
     const root = document.documentElement;
     const scheme = window.matchMedia("(prefers-color-scheme: dark)");
     function apply() {
-      const dark = theme === "dark" || (theme === "system" && scheme.matches);
+      root.classList.toggle("amoled", theme === "amoled");
+      const dark = theme === "amoled" || theme === "dark" || (theme === "system" && scheme.matches);
       root.classList.toggle("dark", dark);
       root.classList.toggle("light", !dark);
       root.style.colorScheme = dark ? "dark" : "light";
