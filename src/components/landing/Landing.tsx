@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { ArrowUpRight, ArrowRight, ChevronDown, ShieldCheck, WifiOff, Download } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import type { HabitColor } from "@/db/database.type";
 import { HABIT_COLOR_CONFIG } from "@/constants/colors";
@@ -8,8 +8,17 @@ import { getCellBackground } from "@/lib/heatmap";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/Container";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { ActivityBoard } from "./ActivityBoard";
+import { YearGrid } from "@/components/landing/YearGrid";
 import "./landing.css";
+
+function Github({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 22v-3.5c-4 1.5-4-2-6-2.5M15 22v-4c0-1-.1-1.6-.6-2.1 3.3-.4 6.6-1.6 6.6-7a5 5 0 0 0-1.4-3.5c.2-.9.2-2-.2-3.4-1.9 0-3.7 1.1-4.2 1.5a12 12 0 0 0-6.4 0C8.3 3.1 6.5 2 4.6 2c-.4 1.4-.4 2.5-.2 3.4A5 5 0 0 0 3 9c0 5.3 3.3 6.5 6.6 6.9-.5.5-.6 1.2-.6 2.1v4" />
+    </svg>
+  );
+}
 
 type LandingProps = {
   onStart: () => void;
@@ -22,46 +31,66 @@ export default function Landing({ onStart }: LandingProps) {
   }, []);
 
   return (
-    <div className="landing">
-      <header className="rail flex items-center justify-between py-6">
-        <div className="flex items-center gap-2 text-2xl font-extrabold tracking-tighter">
-          <span className="mark" aria-hidden="true"><i/><i/><i/><i/></span>habits
-        </div>
-        <nav className="hidden items-center gap-9 text-sm font-semibold md:flex">
-          <a href="#views">How it works</a>
-          <a href="#install">Install</a>
-          <a href="#faq">FAQ</a>
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="flex items-center gap-1">
-            GitHub <ArrowUpRight size={15}/>
-          </a>
-        </nav>
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <Button onClick={onStart} className="rounded-full px-5">Open app</Button>
-        </div>
-      </header>
-      <main>
-        <section className="hero rail">
-          <div>
-            <h1>Small habits.<br/>Big picture.</h1>
-            <p className="intro">Track your daily habits in a heatmap. Check in, build a streak, and see a year of progress at a glance.</p>
-            <Button className="start" onClick={onStart}>Start tracking <ArrowRight /></Button>
-            <p className="mt-4 text-sm text-muted-foreground">Free to use. No account needed.</p>
+    <div className="min-h-dvh">
+      {/* Mirrors the app header exactly, so the wordmark does not move when you enter. */}
+      <Container>
+        <header className="mt-6 flex flex-wrap items-center justify-between gap-3 md:mt-12 md:gap-6">
+          <div className="flex items-center gap-2 text-lg font-semibold tracking-tight md:text-xl">
+            <span className="font-mono lowercase text-foreground">habits</span>
           </div>
-          <ActivityBoard />
-        </section>
-        <div className="rail benefits">
-          {[
-            { Icon: ShieldCheck, title: "Private by default", copy: "Your habits stay in this browser." },
-            { Icon: WifiOff, title: "Works offline", copy: "Check in without a connection." },
-            { Icon: Download, title: "Portable backups", copy: "Export your history to a JSON file." },
-          ].map(({ Icon, title, copy }) => (
-            <div key={title} className="flex items-center gap-4">
-              <Icon size={23} className="shrink-0"/>
-              <div><h2 className="font-bold">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{copy}</p></div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button variant="outline" size="icon" asChild>
+              <a href={REPO_URL} target="_blank" rel="noreferrer" aria-label="Source on GitHub">
+                <Github className="h-[1.2rem] w-[1.2rem]" />
+              </a>
+            </Button>
+            <Button onClick={onStart} className="hidden sm:inline-flex">
+              Start tracking
+            </Button>
+          </div>
+        </header>
+      </Container>
+
+      <main>
+        <section className="pt-14 pb-16 sm:pt-20 sm:pb-24">
+          <Container>
+            <h1
+              className="font-display text-balance text-[clamp(2.6rem,8vw,6rem)] leading-[0.94] font-semibold tracking-[-0.045em]"
+            >
+              Your year,
+              <br />
+              <span className="text-muted-foreground">one square <span className="whitespace-nowrap">at a time.</span></span>
+            </h1>
+
+            <p
+              className="mt-7 max-w-xl text-base text-pretty text-muted-foreground sm:text-lg"
+            >
+              A habit tracker that runs entirely in your browser. Check in each day, watch the grid
+              fill, and keep every record on your own device.
+            </p>
+
+            <div
+              className="mt-9 flex flex-wrap items-center gap-2 sm:gap-3"
+            >
+              <Button size="lg" className="max-[360px]:px-3" onClick={onStart}>
+                Start tracking
+              </Button>
+              <Button size="lg" variant="outline" asChild>
+                <a href={REPO_URL} target="_blank" rel="noreferrer">
+                  <Github className="h-4 w-4" />
+                  View source
+                </a>
+              </Button>
             </div>
-          ))}
-        </div>
+          </Container>
+
+          {/* The grid is the one element allowed past the text rail. */}
+          <div className="mx-auto mt-16 w-full max-w-[88rem] px-5 sm:mt-24 sm:px-8">
+            <YearGrid />
+          </div>
+        </section>
+
         <Container>
           <Section id="views"
             title="Four ways to look at the same year."

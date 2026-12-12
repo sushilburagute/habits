@@ -2,13 +2,13 @@
 
 A private, offline-first habit tracker. Set daily targets, check in, and see patterns across weeks and months. No account or backend required.
 
-![Habits landing page with the interactive ten-week reading demo](docs/landing.png)
+![Habits landing page with the raised year heatmap](docs/landing.png)
 
 [Mobile preview in light mode](docs/mobile.png)
 
 ## Using Habits
 
-The landing page has a ten-week sample heatmap. Switch between reading, walking, and water, then tap tiles or drag with a mouse. Keyboard users can move with the arrow keys and toggle with Space or Enter. These examples never write to your workspace.
+The landing page shows a sample year. Choose a habit from the legend, then tap tiles or drag with a mouse to paint days. Select **Reset demo** to restore the original pattern. Keyboard users can move with the arrow keys and paint with Space or Enter. These examples never write to your workspace.
 
 Choose **Start tracking** to open Today. Returning visitors go directly there. Select the habits wordmark to revisit the demo.
 
@@ -62,7 +62,7 @@ Open the URL printed by Vite. Use localhost or HTTPS for the secure browser APIs
 ### Code map
 
 - `src/App.tsx` loads the landing page and tracker separately. The service worker precaches both for offline navigation.
-- `src/components/landing/` contains the interactive isometric SVG and locally bundled Manrope font styles.
+- `src/components/landing/` contains the interactive year grid and CSS for its raised tiles.
 - `src/db/` owns the IndexedDB schema, transactional writes, calendar math, demo data, and change events.
 - `src/hooks/` reads data and computes summaries. History and Stats each load ticks once per refresh.
 - `src/utils/backup.ts` handles export, validation, preview, and transactional replacement.
